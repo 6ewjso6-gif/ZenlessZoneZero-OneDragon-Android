@@ -201,6 +201,9 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     LaunchedEffect(Unit) {
         refreshPrivilege()
+        if (privilege == PrivilegeState.SHIZUKU_NOT_AUTHORIZED) {
+            runCatching { ShizukuAccess.requestPermission() }
+        }
         withContext(Dispatchers.IO) {
             try {
                 val dir = AssetExtractor.ensureExtracted(context)
@@ -522,8 +525,9 @@ private fun OneDragonApp(activity: ComponentActivity) {
 }
 
 private fun gamePackageFor(region: String): String = when (region) {
-    "os" -> "com.HoYoverse.Nap"
-    else -> "com.miHoYo.Nap"
+    "cn" -> "com.miHoYo.Nap"
+    "cn_b" -> "com.miHoYo.Nap.bilibili"
+    else -> "com.HoYoverse.Nap"
 }
 
 @Composable
@@ -666,7 +670,7 @@ private fun HomeTab(
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("服务器", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("os" to "国际服", "cn" to "国服", "cnb" to "B服").forEach { (code, label) ->
+                        listOf("cn" to "国服", "cn_b" to "B服", "asia" to "国际服").forEach { (code, label) ->
                             FilterChip(selected = gameRegion == code, onClick = { onSelectRegion(code) }, label = { Text(label) })
                         }
                     }
