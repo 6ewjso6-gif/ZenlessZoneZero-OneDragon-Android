@@ -85,16 +85,10 @@ object RootVirtualDisplayManager {
         }
         // 第二步：直接用 Shizuku 启动 app_process（进程常驻，由 App 持有句柄）。
         return try {
-            val proc = ShizukuAccess.newProcess(
-                arrayOf(
-                    "/system/bin/app_process", "/system/bin", "--nice-name=zzz-ds",
-                    "com.zzz.onedragon.deviceservice.Main",
-                    "--width", "1920", "--height", "1080", "--dpi", "320",
-                    "--port", FRAME_PORT.toString(), "--lib-dir", "/data/local/tmp"
-                ),
-                arrayOf("CLASSPATH=$TMP_JAR"),
-                null
-            )
+            val shellCmd = "CLASSPATH='$TMP_JAR' exec /system/bin/app_process /system/bin --nice-name=zzz-ds " +
+                "com.zzz.onedragon.deviceservice.Main --width 1920 --height 1080 --dpi 320 " +
+                "--port $FRAME_PORT --lib-dir /data/local/tmp"
+            val proc = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", shellCmd))
             shizukuProcess = proc
             val logLines = java.util.Collections.synchronizedList(ArrayList<String>())
             Thread {
