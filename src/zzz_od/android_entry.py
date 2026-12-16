@@ -992,7 +992,8 @@ def _ensure_entered_game(ctx) -> bool:
     )
     loading_keywords = ('加载', '加載', 'Loading', '下载', '下載', '进入游戏', '進入遊戲')
 
-    for _ in range(25):
+    # 手机冷启动游戏可能需要 1-2 分钟：最多轮询约 60 次(约 2 分钟)
+    for _ in range(60):
         if _stop_requested:
             return False
         img = ctx.controller.get_screenshot()
