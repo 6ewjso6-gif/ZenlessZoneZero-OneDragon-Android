@@ -51,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -220,7 +219,12 @@ private fun OneDragonApp(activity: ComponentActivity) {
         Shizuku.OnRequestPermissionResultListener { _, _ -> refreshPrivilege() }
     }
     val binderListener = remember {
-        Shizuku.OnBinderReceivedListener { refreshPrivilege() }
+        Shizuku.OnBinderReceivedListener {
+            refreshPrivilege()
+            if (ShizukuAccess.isBinderAvailable() && !ShizukuAccess.isAuthorized()) {
+                runCatching { ShizukuAccess.requestPermission() }
+            }
+        }
     }
     DisposableEffect(Unit) {
         runCatching { Shizuku.addRequestPermissionResultListener(permListener) }
