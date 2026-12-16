@@ -30,6 +30,14 @@ object ShizukuAccess {
         runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
     }
 
+    fun addBinderReceivedListener(listener: Shizuku.OnBinderReceivedListener) {
+        runCatching { Shizuku.addBinderReceivedListenerSticky(listener) }
+    }
+
+    fun removeBinderReceivedListener(listener: Shizuku.OnBinderReceivedListener) {
+        runCatching { Shizuku.removeBinderReceivedListener(listener) }
+    }
+
 
     fun newProcess(argv: Array<String>, env: Array<String>? = null, cwd: String? = null): ShizukuProcess {
         if (!isReady()) throw IllegalStateException("Shizuku 未授权或版本过低")

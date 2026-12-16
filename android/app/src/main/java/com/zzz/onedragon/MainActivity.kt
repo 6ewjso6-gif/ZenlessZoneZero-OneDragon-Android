@@ -201,7 +201,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     LaunchedEffect(Unit) {
         refreshPrivilege()
-        if (privilege == PrivilegeState.SHIZUKU_NOT_AUTHORIZED) {
+        if (ShizukuAccess.isBinderAvailable() && !ShizukuAccess.isAuthorized()) {
             runCatching { ShizukuAccess.requestPermission() }
         }
         withContext(Dispatchers.IO) {
@@ -219,10 +219,15 @@ private fun OneDragonApp(activity: ComponentActivity) {
     val permListener = remember {
         Shizuku.OnRequestPermissionResultListener { _, _ -> refreshPrivilege() }
     }
+    val binderListener = remember {
+        Shizuku.OnBinderReceivedListener { refreshPrivilege() }
+    }
     DisposableEffect(Unit) {
         runCatching { Shizuku.addRequestPermissionResultListener(permListener) }
+        ShizukuAccess.addBinderReceivedListener(binderListener)
         onDispose {
             runCatching { Shizuku.removeRequestPermissionResultListener(permListener) }
+            ShizukuAccess.removeBinderReceivedListener(binderListener)
         }
     }
 
