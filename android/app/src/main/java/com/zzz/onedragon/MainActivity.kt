@@ -399,6 +399,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
                         else Toast.makeText(context, "未安装 Shizuku", Toast.LENGTH_SHORT).show()
                     },
                     onStart = { startOneDragon() },
+                    onStartVirtualDisplay = { ensureVirtualDisplayThen { } },
                     onStop = {
                         scope.launch(Dispatchers.IO) {
                             runCatching { Py.module().callAttr("stop_current") }
@@ -553,6 +554,7 @@ private fun HomeTab(
     onRequestPermission: () -> Unit,
     onOpenShizuku: () -> Unit,
     onStart: () -> Unit,
+    onStartVirtualDisplay: () -> Unit,
     onStop: () -> Unit,
     advanced: Boolean,
     onToggleAdvanced: () -> Unit,
@@ -655,11 +657,11 @@ private fun HomeTab(
             )
         }
 
-        // 虚拟屏准备（未就绪时提供一键入口）
+        // 虚拟屏准备（未就绪时提供一键入口，只起虚拟屏不开游戏）
         if (privilege == PrivilegeState.READY && !vdReady && !isRunning) {
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
-                onClick = onStart
+                onClick = onStartVirtualDisplay
             ) { Text("启动虚拟屏") }
         }
 
