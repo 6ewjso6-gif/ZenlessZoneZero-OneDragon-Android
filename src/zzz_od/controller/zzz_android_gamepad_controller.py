@@ -71,7 +71,7 @@ _NORM_TO_STICK_DIR: dict[str, tuple[str, str]] = {
     'right_stick_right': ('right', 'd'),
 }
 
-# 舊鍵鼠名稱備援映射（當業務流程尚未完全走 gamepad_key 時使用）
+# 旧键鼠名称备援映射（当业务流程尚未完全走 gamepad_key 时使用）
 _LEGACY_KEY_MAP: dict[str, str] = {
     'mouse_left': 'west',
     'left': 'west',
@@ -100,7 +100,7 @@ _LEGACY_KEY_MAP: dict[str, str] = {
 
 
 class _AndroidGamepadProxy:
-    """提供與 OjdGamepadClient 相容的介面，供 operation/gamepad 模組呼叫。"""
+    """提供与 OjdGamepadClient 相容的界面，供 operation/gamepad 模组呼叫。"""
 
     def __init__(self, owner: AndroidGamepadController) -> None:
         self._owner = owner
@@ -149,9 +149,9 @@ class _AndroidGamepadProxy:
 
 
 class AndroidGamepadController(ZPcController):
-    """純 Root 零注入 Android 手把控制器：
-    - 畫面擷取與彈窗觸控點擊/滑動：127.0.0.1:27016 (device-service VirtualDisplay)
-    - 遊戲操作與手把選單導航：127.0.0.1:27016 `GP` 指令 -> /dev/uinput Xbox 360 手把
+    """纯 Root 零注入 Android 手把控制器：
+    - 画面撷取与弹窗触控点击/滑动：127.0.0.1:27016 (device-service VirtualDisplay)
+    - 游戏操作与手把选单导航：127.0.0.1:27016 `GP` 指令 -> /dev/uinput Xbox 360 手把
     """
 
     def __init__(
@@ -187,7 +187,7 @@ class AndroidGamepadController(ZPcController):
         self.turn_degrees_per_second: float = 120.0
         self.turn_stick_amplitude: float = 1.0
 
-        # 目前虛擬手把狀態
+        # 目前虚拟手把状态
         self._buttons = 0
         self._lx = 0
         self._ly = 0
@@ -255,7 +255,7 @@ class AndroidGamepadController(ZPcController):
     def init_game_win(self) -> bool:
         resp = self._send_cmd('GP_PING')
         if not resp.startswith('OK'):
-            log.warning('27016 GP_PING 回應異常: %s', resp)
+            log.warning('27016 GP_PING 回应异常: %s', resp)
         return True
 
     def init_before_context_run(self) -> bool:
@@ -344,12 +344,12 @@ class AndroidGamepadController(ZPcController):
                             pass
                         self._sock = None
                     if attempt == 1:
-                        log.error('27016 指令失敗 (%s): %s', cmd, e)
+                        log.error('27016 指令失败 (%s): %s', cmd, e)
                         return ''
         return ''
 
     def fill_uid_black(self, screen: MatLike) -> MatLike:
-        """遮擋移動端手柄佈局右下角的 UID。"""
+        """遮挡移动端手柄布局右下角的 UID。"""
         return cv2_utils.mark_area_as_color(
             screen, pos=[1750, 1052, 170, 28],
             color=game_const.YOLO_DEFAULT_COLOR, new_image=True,
@@ -364,7 +364,7 @@ class AndroidGamepadController(ZPcController):
                     header = self._recv_exact(sock, 12)
                     width, height, payload_len = struct.unpack('<III', header)
                     if width <= 0 or height <= 0 or payload_len < width * height * 4:
-                        raise ValueError(f'無效幀頭: {width}x{height} len={payload_len}')
+                        raise ValueError(f'无效帧头: {width}x{height} len={payload_len}')
                     raw = self._recv_exact(sock, payload_len)
                     arr = np.frombuffer(raw, dtype=np.uint8).reshape((height, width, 4))[:, :, :3].copy()
                     return arr
@@ -376,7 +376,7 @@ class AndroidGamepadController(ZPcController):
                             pass
                         self._sock = None
                     if attempt == 1:
-                        log.error('VirtualScreen 擷取失敗: %s', e)
+                        log.error('VirtualScreen 撷取失败: %s', e)
                         return None
         return None
 
@@ -544,7 +544,7 @@ class AndroidGamepadController(ZPcController):
                     self._ry = 0
                 self._flush_gp()
 
-    # ---- 點擊與觸控操作 ----
+    # ---- 点击与触控操作 ----
 
     def click(
         self,
@@ -563,7 +563,7 @@ class AndroidGamepadController(ZPcController):
                 return True
             keys = self.gamepad_action_keys.get(gamepad_key)
             if not keys:
-                log.warning('未設定手柄動作鍵: %s', gamepad_key)
+                log.warning('未设定手柄动作键: %s', gamepad_key)
                 return False
             self.tap_combo(keys)
             return True
@@ -624,4 +624,4 @@ class AndroidGamepadController(ZPcController):
         self._send_cmd(f'SWIPE {x} {y} {x} {y2} 180')
 
     def input_str(self, to_input: str, interval: float = 0.1) -> None:
-        log.debug('AndroidGamepadController 略過鍵盤文字輸入: %s', to_input)
+        log.debug('AndroidGamepadController 略过键盘文字输入: %s', to_input)

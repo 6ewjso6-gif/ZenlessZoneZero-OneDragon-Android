@@ -50,7 +50,7 @@ fun ResourceManagementPage(
                     proxyInput = addr
                 }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[資源管理錯誤] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[资源管理错误] ${t.message}") }
             } finally {
                 withContext(Dispatchers.Main) { loading = false }
             }
@@ -72,7 +72,7 @@ fun ResourceManagementPage(
                     proxyInput = addr
                 }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[資源設定錯誤] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[资源设定错误] ${t.message}") }
             }
         }
     }
@@ -82,7 +82,7 @@ fun ResourceManagementPage(
     val obj = stateObj
     if (obj == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (loading) CircularProgressIndicator() else Text("載入資源資訊中…")
+            if (loading) CircularProgressIndicator() else Text("载入资源资讯中…")
         }
         return
     }
@@ -109,10 +109,10 @@ fun ResourceManagementPage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("下載與代理設定", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("下载与代理设定", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         TextButton(onClick = { reload() }) { Text("重新整理") }
                     }
-                    Text("資源下載源", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("资源下载源", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (i in 0 until sourceOpts.length()) {
                             val opt = sourceOpts.getJSONObject(i)
@@ -124,9 +124,9 @@ fun ResourceManagementPage(
                             )
                         }
                     }
-                    Text("網路代理", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("网络代理", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("none" to "無代理", "ghproxy" to "免費 GHProxy", "personal" to "個人代理").forEach { (v, lbl) ->
+                        listOf("none" to "无代理", "ghproxy" to "免费 GHProxy", "personal" to "个人代理").forEach { (v, lbl) ->
                             FilterChip(
                                 selected = proxyType == v,
                                 onClick = { updateSetting(JSONObject().put("proxy_type", v)) },
@@ -145,13 +145,13 @@ fun ResourceManagementPage(
                                 onValueChange = { proxyInput = it },
                                 modifier = Modifier.weight(1f),
                                 singleLine = true,
-                                label = { Text(if (proxyType == "personal") "個人代理 URL" else "GHProxy URL") }
+                                label = { Text(if (proxyType == "personal") "个人代理 URL" else "GHProxy URL") }
                             )
                             Button(onClick = {
                                 val key = if (proxyType == "personal") "personal_proxy" else "gh_proxy_url"
                                 updateSetting(JSONObject().put(key, proxyInput.trim()))
-                                onLog("[資源管理] 已儲存代理地址")
-                            }) { Text("儲存") }
+                                onLog("[资源管理] 已储存代理地址")
+                            }) { Text("储存") }
                         }
                     }
                     Row(
@@ -159,7 +159,7 @@ fun ResourceManagementPage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("自動下載缺失模型不彈窗", fontSize = 13.sp)
+                        Text("自动下载缺失模型不弹窗", fontSize = 13.sp)
                         Switch(
                             checked = noConfirm,
                             onCheckedChange = { updateSetting(JSONObject().put("resource_download_no_confirm", it)) }
@@ -192,7 +192,7 @@ fun ResourceManagementPage(
                             Text(key, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text(
-                            text = if (installed) "✔ 已就緒" else "⚠ 缺失",
+                            text = if (installed) "✔ 已就绪" else "⚠ 缺失",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (installed) Color(0xFF4FC3F7) else Color(0xFFFFB74D)
@@ -241,7 +241,7 @@ fun ResourceManagementPage(
                             onClick = {
                                 val dir = workDirPath ?: return@Button
                                 downloadingKey = key
-                                onLog("[資源管理] 開始下載 $name ($cur)…")
+                                onLog("[资源管理] 开始下载 $name ($cur)…")
                                 scope.launch(Dispatchers.IO) {
                                     try {
                                         val res = JSONObject(
@@ -249,11 +249,11 @@ fun ResourceManagementPage(
                                                 .callAttr("download_resource_model", dir, key).toString()
                                         )
                                         withContext(Dispatchers.Main) {
-                                            onLog("[資源管理] ${res.optString("message")}")
+                                            onLog("[资源管理] ${res.optString("message")}")
                                         }
                                         reload()
                                     } catch (t: Throwable) {
-                                        withContext(Dispatchers.Main) { onLog("[資源下載錯誤] ${t.message}") }
+                                        withContext(Dispatchers.Main) { onLog("[资源下载错误] ${t.message}") }
                                     } finally {
                                         withContext(Dispatchers.Main) { downloadingKey = null }
                                     }
@@ -261,8 +261,8 @@ fun ResourceManagementPage(
                             }
                         ) {
                             Text(
-                                if (downloadingKey == key) "下載中…"
-                                else if (installed) "重新下載" else "下載"
+                                if (downloadingKey == key) "下载中…"
+                                else if (installed) "重新下载" else "下载"
                             )
                         }
                     }
@@ -301,7 +301,7 @@ fun PluginManagementPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var subTab by remember { mutableIntStateOf(0) } // 0 = 已安裝, 1 = 插件商店
+    var subTab by remember { mutableIntStateOf(0) } // 0 = 已安装, 1 = 插件商店
     var stateObj by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(false) }
     var busyId by remember { mutableStateOf<String?>(null) }
@@ -318,7 +318,7 @@ fun PluginManagementPage(
                 val obj = JSONObject(res)
                 withContext(Dispatchers.Main) { stateObj = obj }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[插件錯誤] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[插件错误] ${t.message}") }
             } finally {
                 withContext(Dispatchers.Main) { loading = false }
             }
@@ -341,14 +341,14 @@ fun PluginManagementPage(
                 )
                 tmpFile.delete()
                 withContext(Dispatchers.Main) {
-                    onLog("[插件] 匯入 ZIP: ${res.optString("message")}")
+                    onLog("[插件] 汇入 ZIP: ${res.optString("message")}")
                 }
                 if (res.optBoolean("ok")) {
                     onPluginsChanged()
                     loadPlugins(false)
                 }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[插件匯入錯誤] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[插件汇入错误] ${t.message}") }
             }
         }
     }
@@ -357,11 +357,11 @@ fun PluginManagementPage(
 
     Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = subTab == 0, onClick = { subTab = 0 }, label = { Text("已安裝插件") })
+            FilterChip(selected = subTab == 0, onClick = { subTab = 0 }, label = { Text("已安装插件") })
             FilterChip(selected = subTab == 1, onClick = { subTab = 1 }, label = { Text("插件商店") })
             Spacer(modifier = Modifier.weight(1f))
             if (subTab == 0) {
-                TextButton(onClick = { zipPicker.launch("application/zip") }) { Text("匯入 ZIP") }
+                TextButton(onClick = { zipPicker.launch("application/zip") }) { Text("汇入 ZIP") }
             }
             TextButton(onClick = { loadPlugins(forceMarket = subTab == 1) }) { Text("刷新") }
         }
@@ -379,7 +379,7 @@ fun PluginManagementPage(
             val list = (0 until arr.length()).map { arr.getJSONObject(it) }
             if (list.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("尚未安裝任何插件", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("尚未安装任何插件", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -404,7 +404,7 @@ fun PluginManagementPage(
                                     OutlinedButton(
                                         onClick = { deleteConfirmTarget = dirName to name },
                                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEF5350))
-                                    ) { Text("刪除") }
+                                    ) { Text("删除") }
                                 }
                             }
                         }
@@ -417,11 +417,11 @@ fun PluginManagementPage(
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("搜尋插件名稱、作者或簡介…") }
+                placeholder = { Text("搜寻插件名称、作者或简介…") }
             )
             val err = obj.optString("market_error", "")
             if (err.isNotEmpty()) {
-                Text("商店載入失敗: $err", fontSize = 12.sp, color = Color(0xFFEF5350))
+                Text("商店载入失败: $err", fontSize = 12.sp, color = Color(0xFFEF5350))
             }
             val arr = obj.optJSONArray("market") ?: JSONArray()
             val q = searchQuery.trim().lowercase()
@@ -457,7 +457,7 @@ fun PluginManagementPage(
                                 onClick = {
                                     val dir = workDirPath ?: return@Button
                                     busyId = pid
-                                    onLog("[插件商店] 開始安裝 $name ($ver)…")
+                                    onLog("[插件商店] 开始安装 $name ($ver)…")
                                     scope.launch(Dispatchers.IO) {
                                         try {
                                             val payload = JSONObject()
@@ -476,7 +476,7 @@ fun PluginManagementPage(
                                                 loadPlugins(false)
                                             }
                                         } catch (t: Throwable) {
-                                            withContext(Dispatchers.Main) { onLog("[插件安裝錯誤] ${t.message}") }
+                                            withContext(Dispatchers.Main) { onLog("[插件安装错误] ${t.message}") }
                                         } finally {
                                             withContext(Dispatchers.Main) { busyId = null }
                                         }
@@ -485,10 +485,10 @@ fun PluginManagementPage(
                             ) {
                                 Text(
                                     when {
-                                        busyId == pid -> "安裝中…"
-                                        installed && instVer == ver -> "重裝"
+                                        busyId == pid -> "安装中…"
+                                        installed && instVer == ver -> "重装"
                                         installed -> "更新"
-                                        else -> "安裝"
+                                        else -> "安装"
                                     }
                                 )
                             }
@@ -502,8 +502,8 @@ fun PluginManagementPage(
     deleteConfirmTarget?.let { (dirName, name) ->
         AlertDialog(
             onDismissRequest = { deleteConfirmTarget = null },
-            title = { Text("刪除插件") },
-            text = { Text("確定要移除插件「$name」嗎？") },
+            title = { Text("删除插件") },
+            text = { Text("确定要移除插件“$name”吗？") },
             confirmButton = {
                 TextButton(onClick = {
                     deleteConfirmTarget = null
@@ -516,17 +516,17 @@ fun PluginManagementPage(
                                     .callAttr("plugin_action", dir, "delete", payload).toString()
                             )
                             withContext(Dispatchers.Main) {
-                                onLog("[插件] 刪除 $name: ${res.optString("message")}")
+                                onLog("[插件] 删除 $name: ${res.optString("message")}")
                             }
                             if (res.optBoolean("ok")) {
                                 onPluginsChanged()
                                 loadPlugins(false)
                             }
                         } catch (t: Throwable) {
-                            withContext(Dispatchers.Main) { onLog("[插件刪除錯誤] ${t.message}") }
+                            withContext(Dispatchers.Main) { onLog("[插件删除错误] ${t.message}") }
                         }
                     }
-                }) { Text("刪除", color = Color(0xFFEF5350)) }
+                }) { Text("删除", color = Color(0xFFEF5350)) }
             },
             dismissButton = {
                 TextButton(onClick = { deleteConfirmTarget = null }) { Text("取消") }

@@ -46,7 +46,7 @@ fun AppSettingsDialog(
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) {
                     loading = false
-                    errorMsg = t.message ?: "載入失敗"
+                    errorMsg = t.message ?: "载入失败"
                 }
             }
         }
@@ -72,10 +72,10 @@ fun AppSettingsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("$appName 設置", style = MaterialTheme.typography.titleMedium)
+                        Text("$appName 设置", style = MaterialTheme.typography.titleMedium)
                         Text(appId, fontSize = 11.sp, color = Color.Gray)
                     }
-                    TextButton(onClick = onDismiss) { Text("關閉") }
+                    TextButton(onClick = onDismiss) { Text("关闭") }
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -84,7 +84,7 @@ fun AppSettingsDialog(
                     loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
-                    errorMsg != null -> Text("錯誤: $errorMsg", color = MaterialTheme.colorScheme.error)
+                    errorMsg != null -> Text("错误: $errorMsg", color = MaterialTheme.colorScheme.error)
                     dataJson != null -> {
                         val obj = dataJson!!
                         val fields = obj.optJSONArray("fields") ?: JSONArray()
@@ -99,7 +99,7 @@ fun AppSettingsDialog(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (fields.length() == 0 && plans.length() == 0 && appId != "charge_plan" && appId != "redemption_code") {
-                                Text("此應用無需額外參數設置，可直接執行。", color = Color.Gray, fontSize = 13.sp)
+                                Text("此应用无需额外参数设置，可直接执行。", color = Color.Gray, fontSize = 13.sp)
                             }
 
                             for (i in 0 until fields.length()) {
@@ -119,10 +119,10 @@ fun AppSettingsDialog(
                                             try {
                                                 Python.getInstance().getModule("zzz_od.android_entry")
                                                     .callAttr("update_app_setting", workDir, appId, key, newValJson)
-                                                onLog("[設置] $appId.$key = $newValJson")
+                                                onLog("[设置] $appId.$key = $newValJson")
                                                 reload()
                                             } catch (t: Throwable) {
-                                                onLog("[設置錯誤] ${t.message}")
+                                                onLog("[设置错误] ${t.message}")
                                             }
                                         }
                                     }
@@ -142,7 +142,7 @@ fun AppSettingsDialog(
                                                 val updated = JSONObject(raw)
                                                 withContext(Dispatchers.Main) { dataJson = updated }
                                             } catch (t: Throwable) {
-                                                onLog("[體力計畫錯誤] ${t.message}")
+                                                onLog("[体力计划错误] ${t.message}")
                                             }
                                         }
                                     }
@@ -162,7 +162,7 @@ fun AppSettingsDialog(
                                                 val updated = JSONObject(raw)
                                                 withContext(Dispatchers.Main) { dataJson = updated }
                                             } catch (t: Throwable) {
-                                                onLog("[惡名狩獵錯誤] ${t.message}")
+                                                onLog("[恶名狩猎错误] ${t.message}")
                                             }
                                         }
                                     }
@@ -181,7 +181,7 @@ fun AppSettingsDialog(
                                                 val updated = JSONObject(raw)
                                                 withContext(Dispatchers.Main) { dataJson = updated }
                                             } catch (t: Throwable) {
-                                                onLog("[兌換碼錯誤] ${t.message}")
+                                                onLog("[兑换码错误] ${t.message}")
                                             }
                                         }
                                     }
@@ -278,7 +278,7 @@ internal fun FieldEditorRow(
                                     else -> JSONObject.quote(text)
                                 }
                                 onSave(jsonVal)
-                            }) { Text("儲存") }
+                            }) { Text("储存") }
                         }
                     }
                 }
@@ -293,11 +293,11 @@ private fun ChargePlanEditorSection(
     planOpts: JSONObject,
     onAction: (String, String) -> Unit
 ) {
-    Text("體力刷本計畫列表 (${plans.length()})", style = MaterialTheme.typography.titleSmall)
+    Text("体力刷本计划列表 (${plans.length()})", style = MaterialTheme.typography.titleSmall)
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { onAction("reset_runs", "{}") }) {
-            Text("重置已刷次數")
+            Text("重置已刷次数")
         }
     }
 
@@ -311,7 +311,7 @@ private fun ChargePlanEditorSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("${p.getString("category_name")} · ${p.getString("mission_type_name")}", fontSize = 13.sp)
                     Text("${p.getString("mission_name")} (${p.getInt("run_times")}/${p.getInt("plan_times")}次) · 卡片:${p.getString("card_num")}", fontSize = 11.sp, color = Color.Gray)
-                    Text("戰鬥: ${p.getString("auto_battle_config")}", fontSize = 11.sp, color = Color.Gray)
+                    Text("战斗: ${p.getString("auto_battle_config")}", fontSize = 11.sp, color = Color.Gray)
                 }
                 IconButton(onClick = { onAction("move_up", JSONObject().put("idx", i).toString()) }) { Text("↑") }
                 IconButton(onClick = { onAction("delete", JSONObject().put("idx", i).toString()) }) { Text("✕") }
@@ -341,20 +341,20 @@ private fun ChargePlanEditorSection(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("新增體力計畫", style = MaterialTheme.typography.titleSmall)
-                SimpleDropdown("分類", selCat, jsonArrToList(cats)) { selCat = it }
+                Text("新增体力计划", style = MaterialTheme.typography.titleSmall)
+                SimpleDropdown("分类", selCat, jsonArrToList(cats)) { selCat = it }
                 if (availTypes.length() > 0) {
-                    SimpleDropdown("類型", selType, jsonArrToList(availTypes)) { selType = it }
+                    SimpleDropdown("类型", selType, jsonArrToList(availTypes)) { selType = it }
                 }
                 if (availMissions.length() > 0) {
-                    SimpleDropdown("關卡", selMission, jsonArrToList(availMissions)) { selMission = it }
+                    SimpleDropdown("关卡", selMission, jsonArrToList(availMissions)) { selMission = it }
                 }
-                SimpleDropdown("卡片數量", selCard, jsonArrToList(cardNums)) { selCard = it }
-                SimpleDropdown("自動戰鬥", selAb, jsonArrToList(abConfigs)) { selAb = it }
+                SimpleDropdown("卡片数量", selCard, jsonArrToList(cardNums)) { selCard = it }
+                SimpleDropdown("自动战斗", selAb, jsonArrToList(abConfigs)) { selAb = it }
                 OutlinedTextField(
                     value = timesText,
                     onValueChange = { timesText = it },
-                    label = { Text("目標次數") },
+                    label = { Text("目标次数") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -371,7 +371,7 @@ private fun ChargePlanEditorSection(
                             .toString()
                         onAction("add", payload)
                     }
-                ) { Text("+ 新增體力計畫") }
+                ) { Text("+ 新增体力计划") }
             }
         }
     }
@@ -383,10 +383,10 @@ private fun NotoriousHuntEditorSection(
     planOpts: JSONObject,
     onAction: (String, String) -> Unit
 ) {
-    Text("惡名狩獵目標列表 (${plans.length()})", style = MaterialTheme.typography.titleSmall)
+    Text("恶名狩猎目标列表 (${plans.length()})", style = MaterialTheme.typography.titleSmall)
 
     OutlinedButton(onClick = { onAction("reset_runs", "{}") }) {
-        Text("重置已打次數")
+        Text("重置已打次数")
     }
 
     for (i in 0 until plans.length()) {
@@ -399,7 +399,7 @@ private fun NotoriousHuntEditorSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(p.getString("mission_type_name"), fontSize = 13.sp)
                     Text("${p.getString("level")} · BUFF:${p.optInt("notorious_hunt_buff_num", 1)} (${p.getInt("run_times")}/${p.getInt("plan_times")}次)", fontSize = 11.sp, color = Color.Gray)
-                    Text("戰鬥: ${p.getString("auto_battle_config")}", fontSize = 11.sp, color = Color.Gray)
+                    Text("战斗: ${p.getString("auto_battle_config")}", fontSize = 11.sp, color = Color.Gray)
                 }
                 IconButton(onClick = { onAction("move_up", JSONObject().put("idx", i).toString()) }) { Text("↑") }
                 IconButton(onClick = { onAction("delete", JSONObject().put("idx", i).toString()) }) { Text("✕") }
@@ -421,15 +421,15 @@ private fun NotoriousHuntEditorSection(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("新增惡名狩獵目標", style = MaterialTheme.typography.titleSmall)
-                SimpleDropdown("目標 Boss", selMission, jsonArrToList(missions)) { selMission = it }
-                SimpleDropdown("難度等級", selLevel, jsonArrToList(levels)) { selLevel = it }
-                SimpleDropdown("鳴徽 BUFF", selBuff, jsonArrToList(buffs)) { selBuff = it }
-                SimpleDropdown("自動戰鬥", selAb, jsonArrToList(abConfigs)) { selAb = it }
+                Text("新增恶名狩猎目标", style = MaterialTheme.typography.titleSmall)
+                SimpleDropdown("目标 Boss", selMission, jsonArrToList(missions)) { selMission = it }
+                SimpleDropdown("难度等级", selLevel, jsonArrToList(levels)) { selLevel = it }
+                SimpleDropdown("鸣徽 BUFF", selBuff, jsonArrToList(buffs)) { selBuff = it }
+                SimpleDropdown("自动战斗", selAb, jsonArrToList(abConfigs)) { selAb = it }
                 OutlinedTextField(
                     value = timesText,
                     onValueChange = { timesText = it },
-                    label = { Text("目標次數") },
+                    label = { Text("目标次数") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -445,7 +445,7 @@ private fun NotoriousHuntEditorSection(
                             .toString()
                         onAction("add", payload)
                     }
-                ) { Text("+ 新增狩獵目標") }
+                ) { Text("+ 新增狩猎目标") }
             }
         }
     }
@@ -456,13 +456,13 @@ private fun RedemptionCodeSection(
     codes: JSONArray,
     onAction: (String, String) -> Unit
 ) {
-    Text("兌換碼列表 (${codes.length()})", style = MaterialTheme.typography.titleSmall)
+    Text("兑换码列表 (${codes.length()})", style = MaterialTheme.typography.titleSmall)
     var newCode by remember { mutableStateOf("") }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
             value = newCode,
             onValueChange = { newCode = it },
-            label = { Text("輸入兌換碼") },
+            label = { Text("输入兑换码") },
             singleLine = true,
             modifier = Modifier.weight(1f)
         )
@@ -527,7 +527,7 @@ private fun LostVoidExtraSection(
                 withContext(Dispatchers.Main) { state = obj }
                 if (reloadAfter) onReloadParent()
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[迷失之地設置錯誤] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[迷失之地设置错误] ${t.message}") }
             }
         }
     }
@@ -548,13 +548,13 @@ private fun LostVoidExtraSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("運行記錄", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("运行记录", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Text(recordSummary, fontSize = 12.sp)
                 }
                 OutlinedButton(onClick = {
                     runAction("reset_record")
-                    onLog("[迷失之地] 已重置運行記錄")
-                }) { Text("重置記錄") }
+                    onLog("[迷失之地] 已重置运行记录")
+                }) { Text("重置记录") }
             }
         }
 
@@ -566,9 +566,9 @@ private fun LostVoidExtraSection(
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("挑戰配置細節：$modName", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("挑战配置细节：$modName", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     SimpleDropdown(
-                        label = "自動戰鬥",
+                        label = "自动战斗",
                         current = autoBattle,
                         options = autoBattleChoices,
                         onSelect = { sel ->
@@ -580,7 +580,7 @@ private fun LostVoidExtraSection(
                         }
                     )
                     SimpleDropdown(
-                        label = "週期增益選擇",
+                        label = "周期增益选择",
                         current = buffNo,
                         options = periodBuffChoices,
                         onSelect = { sel ->
@@ -596,7 +596,7 @@ private fun LostVoidExtraSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("優先選擇 NEW! 藏品", fontSize = 13.sp)
+                        Text("优先选择 NEW! 藏品", fontSize = 13.sp)
                         Switch(
                             checked = artNew,
                             onCheckedChange = { v ->

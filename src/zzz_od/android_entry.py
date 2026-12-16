@@ -1,4 +1,4 @@
-"""Chaquopy Android 入口模組：提供桌面依賴墊片、完整一條龍 / 單獨應用 / 設定讀寫與即時日誌。"""
+"""Chaquopy Android 入口模组：提供桌面依赖垫片、完整一条龙 / 单独应用 / 设定读写与即时日志。"""
 from __future__ import annotations
 
 from collections import deque
@@ -14,7 +14,7 @@ from typing import Any
 
 
 def _install_desktop_shims() -> None:
-    """在 Android (無 pynput / pyautogui / pygit2 / Quartz / soundcard / librosa / scipy / sklearn / one_dragon_qt) 下提供安全墊片。"""
+    """在 Android (无 pynput / pyautogui / pygit2 / Quartz / soundcard / librosa / scipy / sklearn / one_dragon_qt) 下提供安全垫片。"""
     def _dummy_mod(name: str, attrs: dict[str, Any] | None = None) -> types.ModuleType:
         mod = types.ModuleType(name)
         if attrs:
@@ -577,7 +577,7 @@ def update_settings(work_dir: str, payload_json: str) -> str:
     if 'delete_instance_idx' in data:
         del_idx = int(data['delete_instance_idx'])
         if len(ctx.one_dragon_config.instance_list) <= 1:
-            raise ValueError('至少需保留一個帳號實例')
+            raise ValueError('至少需保留一个账号实例')
         was_active = (del_idx == ctx.current_instance_idx)
         ctx.one_dragon_config.delete_instance(del_idx)
         remaining = ctx.one_dragon_config.instance_list
@@ -669,82 +669,82 @@ def _get_field_choices(ctx, app_id: str, key: str, work_dir: str) -> list[str]:
 
 
 _FIELD_LABELS = {
-    'mission_name': '挑戰副本',
-    'extra_task': '刷取目標',
-    'extra_exit': '額外退出條件',
-    'challenge_config': '挑戰配置',
-    'daily_plan_times': '每天進入次數',
-    'weekly_plan_times': '每週進入次數',
-    'auto_battle': '自動戰鬥配置',
-    'auto_battle_config': '自動戰鬥配置',
-    'auto_battle_switch': '自動戰鬥切換',
-    'dodge_config': '閃避配置',
-    'dodge_switch': '閃避開關',
-    'dialog_option': '對話選項偏好',
-    'dialog_click_interval': '對話點擊間隔 (秒)',
-    'pause_in_background': '切背景暫停',
-    'sleep_after_empty_screen': '黑屏等待時間 (秒)',
-    'story_mode': '劇情模式',
-    'transport_point': '傳送點',
-    'run_charge_plan_afterwards': '完成後執行體力刷本',
-    'agent_name_1': '宣傳代理人 1',
-    'agent_name_2': '宣傳代理人 2',
-    'selected_sign': '簽到項目',
-    'dismantle_level': '拆解等級',
-    'dismantle_abandon': '拆解已棄置驅動盤',
-    'loop': '循環執行',
-    'weekly_challenge_start_weekday': '每週挑戰起始星期',
-    'is_agent_plan': '代理人養成模式',
-    'estimated_charge_power': '預估電量',
-    'daily_reset_plan_times': '每日重置計畫次數',
+    'mission_name': '挑战副本',
+    'extra_task': '刷取目标',
+    'extra_exit': '额外退出条件',
+    'challenge_config': '挑战配置',
+    'daily_plan_times': '每天进入次数',
+    'weekly_plan_times': '每周进入次数',
+    'auto_battle': '自动战斗配置',
+    'auto_battle_config': '自动战斗配置',
+    'auto_battle_switch': '自动战斗切换',
+    'dodge_config': '闪避配置',
+    'dodge_switch': '闪避开关',
+    'dialog_option': '对话选项偏好',
+    'dialog_click_interval': '对话点击间隔 (秒)',
+    'pause_in_background': '切背景暂停',
+    'sleep_after_empty_screen': '黑屏等待时间 (秒)',
+    'story_mode': '剧情模式',
+    'transport_point': '传送点',
+    'run_charge_plan_afterwards': '完成后执行体力刷本',
+    'agent_name_1': '宣传代理人 1',
+    'agent_name_2': '宣传代理人 2',
+    'selected_sign': '签到项目',
+    'dismantle_level': '拆解等级',
+    'dismantle_abandon': '拆解已弃置驱动盘',
+    'loop': '循环执行',
+    'weekly_challenge_start_weekday': '每周挑战起始星期',
+    'is_agent_plan': '代理人养成模式',
+    'estimated_charge_power': '预估电量',
+    'daily_reset_plan_times': '每日重置计划次数',
     'last_daily_reset_dt': '上次每日重置日期',
-    'skip_plan': '跳過體力計畫',
-    'double_reward': '雙倍獎勵',
-    'restore_charge': '恢復電量方式',
-    'uid': '帳號 UID',
-    'predefined_team_idx': '預編隊伍編號',
-    'exp_grind_mode': '經驗刷取模式',
-    'critical_max_node_idx': '劇變節點最大關卡',
-    'route_list': '鋤大地路線清單',
-    'ui_disappear_action': '介面消失處理',
-    'ui_disappear_seconds': '介面消失等待 (秒)',
-    'route_retry_times': '路線重試次數',
-    'route_retry_action': '路線重試處理',
-    'daily_loop_count': '每日循環次數',
-    'loop_interval_seconds': '循環間隔 (秒)',
-    'yum_cha_sin': '飲茶仙自動執行',
-    'yum_cha_sin_period_refresh': '飲茶仙定期採辦刷新',
-    'adventure_duration': '遊歷時長',
-    'adventure_mission_1': '遊歷任務 1',
-    'adventure_mission_2': '遊歷任務 2',
-    'adventure_mission_3': '遊歷任務 3',
-    'adventure_mission_4': '遊歷任務 4',
-    'craft_drag_times': '製造拖曳次數',
-    'good_goods_purchase_enabled': '好物鋪自動購買',
-    'boo_box_purchase_enabled': '邦布盲盒自動購買',
-    'boo_box_adventure_price': '邦布盲盒遊歷價格上限',
-    'boo_box_craft_price': '邦布盲盒製造價格上限',
-    'boo_box_sell_price': '邦布盲盒出售價格下限',
-    'pawnshop_omnicoin_enabled': '當鋪萬能幣兌換',
-    'pawnshop_crest_enabled': '當鋪徽章兌換',
-    'pawnshop_crest_unlimited_denny_enabled': '當鋪無限丁尼兌換',
-    'auto_manage_enabled': '自動託管開關',
-    'operation_template': '操作範本',
-    'repeat_enabled': '重複執行',
-    'frequency_second': '截圖頻率 (秒)',
-    'length_second': '錄製時長 (秒)',
-    'key_save': '儲存截圖按鍵',
-    'dodge_detect': '閃避偵測',
-    'screenshot_before_key': '按鍵前截圖',
-    'mini_map_angle_detect': '小地圖朝向偵測',
-    'turn_dx': '視角轉向靈敏度 (turn_dx)',
-    'key_normal_attack': '普通攻擊按鍵',
-    'key_dodge': '閃避按鍵',
-    'key_special_attack': '特殊技按鍵',
-    'key_ultimate': '終結技按鍵',
-    'key_switch_next': '切換下一位角色按鍵',
-    'key_switch_prev': '切換上一位角色按鍵',
-    'key_interact': '互動按鍵',
+    'skip_plan': '跳过体力计划',
+    'double_reward': '双倍奖励',
+    'restore_charge': '恢复电量方式',
+    'uid': '账号 UID',
+    'predefined_team_idx': '预编队伍编号',
+    'exp_grind_mode': '经验刷取模式',
+    'critical_max_node_idx': '剧变节点最大关卡',
+    'route_list': '锄大地路线清单',
+    'ui_disappear_action': '界面消失处理',
+    'ui_disappear_seconds': '界面消失等待 (秒)',
+    'route_retry_times': '路线重试次数',
+    'route_retry_action': '路线重试处理',
+    'daily_loop_count': '每日循环次数',
+    'loop_interval_seconds': '循环间隔 (秒)',
+    'yum_cha_sin': '饮茶仙自动执行',
+    'yum_cha_sin_period_refresh': '饮茶仙定期采办刷新',
+    'adventure_duration': '游历时长',
+    'adventure_mission_1': '游历任务 1',
+    'adventure_mission_2': '游历任务 2',
+    'adventure_mission_3': '游历任务 3',
+    'adventure_mission_4': '游历任务 4',
+    'craft_drag_times': '制造拖曳次数',
+    'good_goods_purchase_enabled': '好物铺自动购买',
+    'boo_box_purchase_enabled': '邦布盲盒自动购买',
+    'boo_box_adventure_price': '邦布盲盒游历价格上限',
+    'boo_box_craft_price': '邦布盲盒制造价格上限',
+    'boo_box_sell_price': '邦布盲盒出售价格下限',
+    'pawnshop_omnicoin_enabled': '当铺万能币兑换',
+    'pawnshop_crest_enabled': '当铺徽章兑换',
+    'pawnshop_crest_unlimited_denny_enabled': '当铺无限丁尼兑换',
+    'auto_manage_enabled': '自动托管开关',
+    'operation_template': '操作范本',
+    'repeat_enabled': '重复执行',
+    'frequency_second': '截图频率 (秒)',
+    'length_second': '录制时长 (秒)',
+    'key_save': '储存截图按键',
+    'dodge_detect': '闪避侦测',
+    'screenshot_before_key': '按键前截图',
+    'mini_map_angle_detect': '小地图朝向侦测',
+    'turn_dx': '视角转向灵敏度 (turn_dx)',
+    'key_normal_attack': '普通攻击按键',
+    'key_dodge': '闪避按键',
+    'key_special_attack': '特殊技按键',
+    'key_ultimate': '终结技按键',
+    'key_switch_next': '切换下一位角色按键',
+    'key_switch_prev': '切换上一位角色按键',
+    'key_interact': '互动按键',
 }
 
 
@@ -978,7 +978,7 @@ def _send_vd_tap(x: int, y: int) -> bool:
 
 
 def _ensure_entered_game(ctx) -> bool:
-    """若遊戲仍在登入/進入遊戲/加載畫面，透過 VirtualDisplay TAP 進入並等待加載完成。"""
+    """若游戏仍在登入/进入游戏/加载画面，透过 VirtualDisplay TAP 进入并等待加载完成。"""
     import time
     from one_dragon.base.geometry.point import Point
     from one_dragon.utils.log_utils import log
@@ -986,10 +986,10 @@ def _ensure_entered_game(ctx) -> bool:
     ctx.init_controller()
     ctx.controller.init_before_context_run()
     login_keywords = (
-        '按一下進入遊戲', '点击进入游戏', 'Click to Enter', '點擊登入', '点击登录', 'Tap to Log In',
-        '进入游戏', '進入遊戲', 'Enter Game',
+        '按一下进入游戏', '点击进入游戏', 'Click to Enter', '点击登入', '点击登录', 'Tap to Log In',
+        '进入游戏', '进入游戏', 'Enter Game',
     )
-    loading_keywords = ('加載', '加载', 'Loading', '下載', '下载', '進入遊戲')
+    loading_keywords = ('加载', '加载', 'Loading', '下载', '下载', '进入游戏')
 
     for _ in range(25):
         if _stop_requested:
@@ -1009,7 +1009,7 @@ def _ensure_entered_game(ctx) -> bool:
                 is_loading = True
 
         if matched is not None:
-            log.info('偵測到啟動/登入畫面 [%s]，進入遊戲', matched[0])
+            log.info('侦测到启动/登入画面 [%s]，进入游戏', matched[0])
             if getattr(ctx, 'is_android_gamepad_mode', False):
                 ctx.controller.btn_tap('south')
             else:
@@ -1025,11 +1025,11 @@ def _ensure_entered_game(ctx) -> bool:
             continue
 
         if is_loading:
-            log.info('偵測到遊戲加載中，等待進入遊戲...')
+            log.info('侦测到游戏加载中，等待进入游戏...')
             time.sleep(2.5)
             continue
 
-        # 既不在登入畫面也不在加載畫面，代表已進入遊戲
+        # 既不在登入画面也不在加载画面，代表已进入游戏
         return True
 
     return False
@@ -1068,13 +1068,13 @@ def run_one_dragon(work_dir: str) -> str:
     global _stop_requested, _current_task_label
     _stop_requested = False
     ctx = init_context(work_dir)
-    _current_task_label = '一條龍日常'
+    _current_task_label = '一条龙日常'
     try:
         entered = _ensure_entered_game(ctx)
         if _stop_requested:
             return json.dumps({'ok': False, 'stopped': True}, ensure_ascii=False)
         if not entered:
-            return json.dumps({'ok': False, 'error': '未能進入遊戲（仍停留在啟動/登入畫面）'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'error': '未能进入游戏（仍停留在启动/登入画面）'}, ensure_ascii=False)
         ok = ctx.run_context.run_application(
             app_id='one_dragon',
             instance_idx=ctx.current_instance_idx,
@@ -1118,7 +1118,7 @@ def get_run_state() -> str:
 
 
 def self_test_all(work_dir: str) -> str:
-    """在實機上依序測試截圖、OCR、27015 輸入與全部 30 個應用的啟動/執行/停止。"""
+    """在实机上依序测试截图、OCR、27015 输入与全部 30 个应用的启动/执行/停止。"""
     import time
     ctx = init_context(work_dir)
     report: dict[str, Any] = {'screenshot': None, 'ocr': None, 'apps': {}}
@@ -1171,7 +1171,7 @@ def self_test_all(work_dir: str) -> str:
 
 
 # ----------------------------------------------------------------------
-# 資源管理 API (下載源 / 代理 / OCR 與 ONNX 模型)
+# 资源管理 API (下载源 / 代理 / OCR 与 ONNX 模型)
 # ----------------------------------------------------------------------
 
 def get_resource_state(work_dir: str) -> str:
@@ -1198,7 +1198,7 @@ def get_resource_state(work_dir: str) -> str:
     ocr_installed = all(os.path.isfile(p) for p in get_final_file_list(ocr_cur))
     models.append({
         'config_key': 'ocr',
-        'display_name': 'OCR 識別模型',
+        'display_name': 'OCR 识别模型',
         'current': ocr_cur,
         'default_model': ocr_opts[0] if ocr_opts else ocr_cur,
         'options': ocr_opts,
@@ -1277,9 +1277,9 @@ def download_resource_model(work_dir: str, config_key: str) -> str:
                 break
 
     if param is None:
-        return json.dumps({'ok': False, 'message': f'找不到模型設定: {config_key}'}, ensure_ascii=False)
+        return json.dumps({'ok': False, 'message': f'找不到模型设定: {config_key}'}, ensure_ascii=False)
 
-    log.info(f'[資源管理] 開始下載模型: {config_key}')
+    log.info(f'[资源管理] 开始下载模型: {config_key}')
     downloader = ZipDownloader(param)
     ok = downloader.download(
         source_order=ctx.env_config.get_resource_source_order(),
@@ -1292,14 +1292,14 @@ def download_resource_model(work_dir: str, config_key: str) -> str:
         try:
             ctx.init_ocr()
         except Exception as exc:
-            log.error(f'[資源管理] 重新載入 OCR 失敗: {exc}')
-    msg = f'{config_key} 下載並解壓完成' if ok else f'{config_key} 下載失敗，請檢查網路或代理設定'
-    log.info(f'[資源管理] {msg}')
+            log.error(f'[资源管理] 重新载入 OCR 失败: {exc}')
+    msg = f'{config_key} 下载并解压完成' if ok else f'{config_key} 下载失败，请检查网络或代理设定'
+    log.info(f'[资源管理] {msg}')
     return json.dumps({'ok': bool(ok), 'message': msg}, ensure_ascii=False)
 
 
 # ----------------------------------------------------------------------
-# 插件管理與插件商店 API
+# 插件管理与插件商店 API
 # ----------------------------------------------------------------------
 
 def get_plugins_state(work_dir: str, force_market: bool = False) -> str:
@@ -1366,10 +1366,10 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
     if action == 'delete':
         dir_name = str(data.get('dir_name', '')).strip()
         if not dir_name:
-            return json.dumps({'ok': False, 'message': '缺少插件目錄名稱'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'message': '缺少插件目录名称'}, ensure_ascii=False)
         plugins_dir = ctx.plugins_dir
         if plugins_dir is None:
-            return json.dumps({'ok': False, 'message': '找不到 plugins 目錄'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'message': '找不到 plugins 目录'}, ensure_ascii=False)
         target_dir = plugins_dir / dir_name
         res = svc.delete_plugin(target_dir)
         if res.success:
@@ -1379,7 +1379,7 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
     if action == 'import_zip':
         zip_path = str(data.get('zip_path', '')).strip()
         if not zip_path or not os.path.isfile(zip_path):
-            return json.dumps({'ok': False, 'message': f'找不到 ZIP 檔案: {zip_path}'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'message': f'找不到 ZIP 档案: {zip_path}'}, ensure_ascii=False)
         res = svc.import_plugin(zip_path, overwrite=True)
         if res.success:
             ctx.refresh_application_registration()
@@ -1389,7 +1389,7 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
         url = str(data.get('download_url', '')).strip()
         plugin_id = str(data.get('plugin_id', 'plugin')).strip() or 'plugin'
         if not url:
-            return json.dumps({'ok': False, 'message': '此插件沒有可下載的發行版 URL'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'message': '此插件没有可下载的发行版 URL'}, ensure_ascii=False)
         import tempfile
         import urllib.request
 
@@ -1397,7 +1397,7 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
             proxy_prefix = ctx.env_config.gh_proxy_url.rstrip('/')
             url = f'{proxy_prefix}/{url}'
 
-        log.info(f'[插件商店] 正在下載插件 {plugin_id}: {url}')
+        log.info(f'[插件商店] 正在下载插件 {plugin_id}: {url}')
         tmp_path = os.path.join(tempfile.gettempdir(), f'{plugin_id}.zip')
         req = urllib.request.Request(url, headers={'User-Agent': 'OneDragon-Android/1.0'})
         with urllib.request.urlopen(req, timeout=60) as resp, open(tmp_path, 'wb') as out_f:
@@ -1415,7 +1415,7 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
 
 
 # ----------------------------------------------------------------------
-# 迷失之地 (lost_void) 運行記錄與挑戰配置
+# 迷失之地 (lost_void) 运行记录与挑战配置
 # ----------------------------------------------------------------------
 
 def lost_void_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
@@ -1450,15 +1450,15 @@ def lost_void_action(work_dir: str, action: str, payload_json: str = '{}') -> st
                 break
 
     if rec is None:
-        record_summary = '無運行記錄'
+        record_summary = '无运行记录'
     elif rec.bounty_commission_complete:
-        record_summary = '已完成懸賞委託（如有誤可點擊重置）'
+        record_summary = '已完成悬赏委托（如有误可点击重置）'
     elif rec.period_reward_complete:
-        record_summary = '已完成週期獎勵（如有誤可點擊重置）'
+        record_summary = '已完成周期奖励（如有误可点击重置）'
     elif rec.eval_point_complete:
-        record_summary = '已完成業績點（如有誤可點擊重置）'
+        record_summary = '已完成业绩点（如有误可点击重置）'
     else:
-        record_summary = f'通關次數：本日 {rec.daily_run_times} / 本週 {rec.weekly_run_times}'
+        record_summary = f'通关次数：本日 {rec.daily_run_times} / 本周 {rec.weekly_run_times}'
 
     cur_cc_name = cfg.challenge_config if cfg is not None else ''
     cur_cc_obj = None

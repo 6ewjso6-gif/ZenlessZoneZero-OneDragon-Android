@@ -6,7 +6,7 @@ from one_dragon.base.operation.one_dragon_context import OneDragonContext
 
 
 class _AndroidGamepadTurnConfig:
-    """相容 Aurxs operation/gamepad 的轉向參數設定。"""
+    """相容 Aurxs operation/gamepad 的转向参数设定。"""
 
     def __init__(self) -> None:
         self.turn_distance_per_second: float = 800.0

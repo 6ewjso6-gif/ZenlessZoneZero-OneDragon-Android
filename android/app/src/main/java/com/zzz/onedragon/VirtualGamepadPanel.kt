@@ -102,9 +102,9 @@ fun VirtualGamepadPanel(modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("虛擬手柄", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE4E6EE))
+            Text("虚拟手柄", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE4E6EE))
             Text(
-                text = if (expanded) "收起" else "展開",
+                text = if (expanded) "收起" else "展开",
                 fontSize = 12.sp,
                 color = Color(0xFF9C8CFF),
                 modifier = Modifier

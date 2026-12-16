@@ -2,10 +2,10 @@ package com.zzz.onedragon
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import java.io.BufferedReader
 import java.io.DataInputStream
 import java.io.File
-import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -13,11 +13,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 
+/** 设备端虚拟屏服务管理：优先用 Shizuku（免 Root），失败时回退 Root（su）。 */
 object RootVirtualDisplayManager {
     private const val HOST = "127.0.0.1"
     private const val FRAME_PORT = 27016
     private const val INPUT_PORT = 27015
     private const val TMP_JAR = "/data/local/tmp/zzz-device-service.jar"
+    private const val TMP_SO = "/data/local/tmp/libuinput_gamepad.so"
+
+    /** 当前使用的提权方式：shizuku / root / none。 */
+    @Volatile
+    var activeMode: String = "none"
+        private set
 
     fun checkRoot(): Boolean {
         return try {
@@ -29,54 +36,143 @@ object RootVirtualDisplayManager {
         }
     }
 
-    fun startService(context: Context): String {
-        val localJar = File(context.filesDir, "zzz-device-service.jar")
-        context.assets.open("zzz-device-service.jar").use { inp ->
-            FileOutputStream(localJar).use { out -> inp.copyTo(out) }
-        }
+    fun isShizukuReady(): Boolean = ShizukuAccess.isReady()
 
-        // 若已啟動就直接回傳 PING 結果
-        pingFrameService()?.let { return "已運行：$it" }
+    /** 启动设备端服务：Shizuku 优先，其次 Root。 */
+    fun startService(context: Context): String {
+        if (pingFrameService() != null) {
+            activeMode = if (ShizukuAccess.isReady()) "shizuku" else if (checkRoot()) "root" else activeMode
+            return "已运行：虚拟屏就绪"
+        }
+        if (isShizukuReady()) {
+            val res = startViaShizuku(context)
+            if (res.startsWith("OK")) {
+                activeMode = "shizuku"
+                return res
+            }
+            val rootRes = startViaRoot(context)
+            if (rootRes.startsWith("OK")) {
+                activeMode = "root"
+                return rootRes
+            }
+            return "Shizuku 启动失败：$res；Root 也失败：$rootRes"
+        }
+        if (checkRoot()) {
+            val rootRes = startViaRoot(context)
+            if (rootRes.startsWith("OK")) activeMode = "root"
+            return rootRes
+        }
+        return "ERR 未授权 Shizuku 且无 Root 权限"
+    }
+
+    private fun startViaShizuku(context: Context): String {
+        val apk = context.applicationInfo.sourceDir
+        val logFile = "/data/local/tmp/zzz_ds.log"
+        // 用 shell 身份从 APK 提取设备端 dex 和手柄 native 库到 /data/local/tmp；
+        // app 自己的私有目录 shell 读不到，/data/app 下的 APK 所有人可读。
+        val cmd = buildString {
+            append("unzip -o -p '").append(apk).append("' assets/zzz-device-service.jar > '").append(TMP_JAR).append("' 2>/dev/null || true; ")
+            append("chmod 644 '").append(TMP_JAR).append("'; ")
+            append("unzip -o -p '").append(apk).append("' lib/arm64-v8a/libuinput_gamepad.so > '").append(TMP_SO).append("' 2>/dev/null || true; ")
+            append("chmod 755 '").append(TMP_SO).append("'; ")
+            append("rm -f '").append(logFile).append("'; ")
+            append("nohup env CLASSPATH='").append(TMP_JAR).append("' /system/bin/app_process /system/bin --nice-name=zzz-ds ")
+            append("com.zzz.onedragon.deviceservice.Main --width 1920 --height 1080 --dpi 320 --port ").append(FRAME_PORT)
+            append(" --lib-dir /data/local/tmp > '").append(logFile).append("' 2>&1 </dev/null &")
+        }
+        return try {
+            val proc = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", cmd))
+            drainBriefly(proc)
+            proc.close()
+            waitForFrame(logFile) { t -> readShizukuLog(t) }
+        } catch (e: Exception) {
+            "ERR Shizuku 执行失败: ${e.message}"
+        }
+    }
+
+    private fun drainBriefly(proc: ShizukuProcess) {
+        try {
+            proc.stdout.bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun readShizukuLog(path: String): String {
+        return try {
+            val p = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", "cat '$path' 2>/dev/null | tail -n 10"))
+            val out = p.stdout.bufferedReader().readText()
+            p.close()
+            out
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun startViaRoot(context: Context): String {
+        val localJar = File(context.filesDir, "zzz-device-service.jar")
+        try {
+            context.assets.open("zzz-device-service.jar").use { inp ->
+                localJar.outputStream().use { out -> inp.copyTo(out) }
+            }
+        } catch (e: Exception) {
+            return "ERR 释放设备端服务失败: ${e.message}"
+        }
 
         val localSo = File(context.filesDir, "libuinput_gamepad.so")
         val nativeSo = File(context.applicationInfo.nativeLibraryDir, "libuinput_gamepad.so")
         if (nativeSo.exists()) {
             nativeSo.copyTo(localSo, overwrite = true)
         } else {
-            java.util.zip.ZipFile(context.applicationInfo.sourceDir).use { zip ->
-                val entry = zip.getEntry("lib/arm64-v8a/libuinput_gamepad.so")
-                    ?: zip.getEntry("lib/armeabi-v7a/libuinput_gamepad.so")
-                if (entry != null) {
-                    zip.getInputStream(entry).use { inp ->
-                        FileOutputStream(localSo).use { out -> inp.copyTo(out) }
+            try {
+                java.util.zip.ZipFile(context.applicationInfo.sourceDir).use { zip ->
+                    val entry = zip.getEntry("lib/arm64-v8a/libuinput_gamepad.so")
+                        ?: zip.getEntry("lib/armeabi-v7a/libuinput_gamepad.so")
+                    if (entry != null) {
+                        zip.getInputStream(entry).use { inp ->
+                            localSo.outputStream().use { out -> inp.copyTo(out) }
+                        }
                     }
                 }
+            } catch (_: Exception) {
             }
         }
 
         val cmd = """
             cp '${localJar.absolutePath}' '$TMP_JAR' &&
             chmod 644 '$TMP_JAR' &&
-            ( [ -f '${localSo.absolutePath}' ] && cp '${localSo.absolutePath}' '/data/local/tmp/libuinput_gamepad.so' && chmod 755 '/data/local/tmp/libuinput_gamepad.so' || true ) &&
+            ( [ -f '${localSo.absolutePath}' ] && cp '${localSo.absolutePath}' '$TMP_SO' && chmod 755 '$TMP_SO' || true ) &&
             nohup env CLASSPATH='$TMP_JAR' app_process / com.zzz.onedragon.deviceservice.Main --width 1920 --height 1080 --dpi 320 --port $FRAME_PORT --lib-dir '/data/local/tmp' >/data/local/tmp/zzz_ds.log 2>&1 </dev/null &
         """.trimIndent()
-
-        val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
-        p.waitFor()
-
-        repeat(25) {
-            Thread.sleep(200)
-            pingFrameService()?.let { return it }
+        try {
+            val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
+            p.waitFor()
+        } catch (e: Exception) {
+            return "ERR su 执行失败: ${e.message}"
         }
-        val logTail = try {
-            ProcessBuilder("su", "-c", "cat /data/local/tmp/zzz_ds.log 2>/dev/null | tail -n 10")
-                .redirectErrorStream(true).start().inputStream.bufferedReader().readText()
-        } catch (_: Exception) { "" }
-        return "ERR timeout: $logTail"
+        return waitForFrame("/data/local/tmp/zzz_ds.log") { t ->
+            try {
+                ProcessBuilder("su", "-c", "cat '$t' 2>/dev/null | tail -n 10")
+                    .redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+            } catch (_: Exception) {
+                ""
+            }
+        }
+    }
+
+    /** 轮询端口等待设备端服务就绪；超时才读取日志。 */
+    private fun waitForFrame(logPath: String, readLog: (String) -> String): String {
+        repeat(30) {
+            Thread.sleep(200)
+            pingFrameService()?.let { return "OK $it" }
+        }
+        val tail = readLog(logPath)
+        return "ERR 等待设备端服务超时：$tail"
     }
 
     fun stopService(): String {
-        return sendLine(FRAME_PORT, "QUIT") ?: "已停止"
+        val resp = sendLine(FRAME_PORT, "QUIT")
+        activeMode = "none"
+        return resp ?: "已停止"
     }
 
     fun pingFrameService(): String? {
@@ -95,7 +191,7 @@ object RootVirtualDisplayManager {
                 s.soTimeout = 1500
                 val br = BufferedReader(InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))
                 val greeting = br.readLine() ?: return null
-                if (!greeting.startsWith("READY")) return "異常握手: $greeting"
+                if (!greeting.startsWith("READY")) return "异常握手: $greeting"
                 s.getOutputStream().write("state\n".toByteArray(StandardCharsets.UTF_8))
                 s.getOutputStream().flush()
                 br.readLine()
@@ -106,16 +202,13 @@ object RootVirtualDisplayManager {
     }
 
     fun launchGame(packageName: String): String {
-        return sendLine(FRAME_PORT, "LAUNCH $packageName") ?: "ERR 虛擬螢幕服務未連線"
+        return sendLine(FRAME_PORT, "LAUNCH $packageName") ?: "ERR 虚拟屏服务未连线"
     }
 
     fun sendClick(x1920: Int, y1080: Int): Boolean {
-        // 若 pc_ui=0（例如啟動/登入畫面），使用 VirtualDisplay 原生觸控 TAP；否則使用 27015 滑鼠點擊
-        val inpState = pingInputServer()
-        if (inpState == null || inpState.contains("pc_ui=0")) {
-            val tapResp = sendLine(FRAME_PORT, "TAP $x1920 $y1080")
-            if (tapResp != null && tapResp.startsWith("OK")) return true
-        }
+        // 虚拟屏内游戏走原生触摸 TAP（不依赖 LSPosed 键鼠注入）
+        val tapResp = sendLine(FRAME_PORT, "TAP $x1920 $y1080")
+        if (tapResp != null && tapResp.startsWith("OK")) return true
         return try {
             Socket().use { s ->
                 s.connect(InetSocketAddress(HOST, INPUT_PORT), 1000)

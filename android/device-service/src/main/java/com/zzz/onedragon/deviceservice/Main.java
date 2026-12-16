@@ -1,7 +1,10 @@
 package com.zzz.onedragon.deviceservice;
 
 import android.annotation.SuppressLint;
+import android.content.AttributionSource;
 import android.content.Context;
+import android.content.ContextWrapper;
+import android.os.Process;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
@@ -36,6 +39,61 @@ import java.util.concurrent.Executors;
  * Root 虛擬螢幕常駐服務（透過 app_process 執行）。
  * 建立 1920x1080 VirtualDisplay 並透過 127.0.0.1:27016 提供 RGBA 幀與背景啟動指令。
  */
+
+/** app_process 里没有 Application；用系统 Context 底座并伪装成 com.android.shell，供 shell/shizuku 身份调用系统服务。 */
+final class ShellContext extends ContextWrapper {
+    private static ShellContext instance;
+    private ShellContext(Context base) { super(base); }
+    static synchronized ShellContext get() throws ReflectiveOperationException {
+        if (instance == null) {
+            Context base = (Context) SystemContext.resolve(Build.VERSION.SDK_INT, ShellContext.class.getClassLoader());
+            instance = new ShellContext(base);
+        }
+        return instance;
+    }
+    @Override public String getPackageName() { return "com.android.shell"; }
+    @Override public String getOpPackageName() { return "com.android.shell"; }
+    @Override public AttributionSource getAttributionSource() {
+        return new AttributionSource.Builder(Process.SHELL_UID).setPackageName("com.android.shell").build();
+    }
+    @Override public String getAttributionTag() { return null; }
+    @Override public int getDeviceId() { return 0; }
+    @Override public Context getApplicationContext() { return this; }
+    public int getUserId() { return 0; }
+}
+
+/** 构造 ActivityThread 的系统 Context（Android 14+ 必需），参考 March7th Assistant 的实现。 */
+final class SystemContext {
+    static Object resolve(int sdk, ClassLoader loader) throws ReflectiveOperationException {
+        if (sdk < 34) return null;
+        Class<?> at = loader.loadClass("android.app.ActivityThread");
+        java.lang.reflect.Field cur = at.getDeclaredField("sCurrentActivityThread");
+        cur.setAccessible(true);
+        Object thread = cur.get(null);
+        if (thread == null) {
+            Constructor<?> c = at.getDeclaredConstructor();
+            c.setAccessible(true);
+            thread = c.newInstance();
+            java.lang.reflect.Field sys = at.getDeclaredField("mSystemThread");
+            sys.setAccessible(true);
+            sys.setBoolean(thread, true);
+            cur.set(null, thread);
+            try {
+                java.lang.reflect.Field config = at.getDeclaredField("mConfigurationController");
+                config.setAccessible(true);
+                if (config.get(thread) == null) {
+                    Constructor<?> init = config.getType().getDeclaredConstructor(loader.loadClass("android.app.ActivityThreadInternal"));
+                    init.setAccessible(true);
+                    config.set(thread, init.newInstance(thread));
+                }
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {}
+        }
+        java.lang.reflect.Method m = at.getDeclaredMethod("getSystemContext");
+        m.setAccessible(true);
+        return m.invoke(thread);
+    }
+}
+
 public final class Main {
     private static final int FLAG_SUPPORTS_TOUCH = 1 << 6;
     private static final int FLAG_ROTATES_WITH_CONTENT = 1 << 7;
@@ -120,14 +178,37 @@ public final class Main {
         return -1;
     }
 
+    private static Method sInjectTargeted = null;
+
     @SuppressLint("PrivateApi")
     private static void ensureInputInjector() throws Exception {
         if (sInjectInputEvent != null && sInputManager != null) return;
-        Class<?> imClass = Class.forName("android.hardware.input.InputManager");
-        Method getInstance = imClass.getDeclaredMethod("getInstance");
-        sInputManager = getInstance.invoke(null);
-        sInjectInputEvent = imClass.getDeclaredMethod("injectInputEvent", InputEvent.class, int.class);
+        Object manager = null;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                Context base = ShellContext.get();
+                manager = base.getSystemService("input");
+            } catch (Throwable ignored) {}
+            if (manager == null) {
+                Class<?> global = Class.forName("android.hardware.input.InputManagerGlobal");
+                manager = global.getDeclaredMethod("getInstance").invoke(null);
+            }
+        } else {
+            Class<?> imClass = Class.forName("android.hardware.input.InputManager");
+            manager = imClass.getDeclaredMethod("getInstance").invoke(null);
+        }
+        if (manager == null) throw new IllegalStateException("input manager unavailable");
+        sInputManager = manager;
+        Class<?> type = manager.getClass();
+        sInjectInputEvent = type.getMethod("injectInputEvent", InputEvent.class, int.class);
         sInjectInputEvent.setAccessible(true);
+        sInjectTargeted = null;
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                sInjectTargeted = type.getMethod("injectInputEvent", InputEvent.class, int.class, int.class);
+                sInjectTargeted.setAccessible(true);
+            } catch (NoSuchMethodException ignored) {}
+        }
         sSetDisplayId = MotionEvent.class.getMethod("setDisplayId", int.class);
     }
 
@@ -150,7 +231,17 @@ public final class Main {
     private static void injectMotion(MotionEvent ev) throws Exception {
         ensureInputInjector();
         sSetDisplayId.invoke(ev, sDisplayId);
-        sInjectInputEvent.invoke(sInputManager, ev, 2);
+        invokeInject(ev);
+    }
+
+    private static void invokeInject(InputEvent ev) throws Exception {
+        if (sInjectTargeted != null) {
+            try {
+                sInjectTargeted.invoke(sInputManager, ev, 1, android.os.Process.SHELL_UID);
+                return;
+            } catch (Throwable ignored) {}
+        }
+        sInjectInputEvent.invoke(sInputManager, ev, 1);
     }
 
     private static void injectTouchTap(float x, float y, int holdMs) throws Exception {
@@ -298,13 +389,7 @@ public final class Main {
 
     @SuppressLint("PrivateApi")
     private static Context getSystemContext() throws Exception {
-        Class<?> atClass = Class.forName("android.app.ActivityThread");
-        Method systemMain = atClass.getDeclaredMethod("systemMain");
-        systemMain.setAccessible(true);
-        Object at = systemMain.invoke(null);
-        Method getSystemContext = atClass.getDeclaredMethod("getSystemContext");
-        getSystemContext.setAccessible(true);
-        return (Context) getSystemContext.invoke(at);
+        return ShellContext.get();
     }
 
     private static int buildDisplayFlags() {
@@ -407,7 +492,7 @@ public final class Main {
         try {
             String component = target.trim();
             if (!component.contains("/")) {
-                Process p = new ProcessBuilder(
+                java.lang.Process p = new ProcessBuilder(
                         "sh", "-c",
                         "cmd package resolve-activity --brief " + component + " | tail -n 1"
                 ).redirectErrorStream(true).start();
@@ -422,7 +507,7 @@ public final class Main {
             if (!component.contains("/")) {
                 return "ERR cannot_resolve_activity " + target;
             }
-            Process start = new ProcessBuilder(
+            java.lang.Process start = new ProcessBuilder(
                     "am", "start",
                     "--display", String.valueOf(sDisplayId),
                     "-n", component
@@ -534,7 +619,7 @@ public final class Main {
                             int x2 = Integer.parseInt(parts[2]);
                             int y2 = Integer.parseInt(parts[3]);
                             int ms = parts.length >= 5 ? Integer.parseInt(parts[4]) : 300;
-                            Process sp = new ProcessBuilder(
+                            java.lang.Process sp = new ProcessBuilder(
                                     "input", "-d", String.valueOf(sDisplayId),
                                     "swipe", String.valueOf(x1), String.valueOf(y1),
                                     String.valueOf(x2), String.valueOf(y2), String.valueOf(ms)

@@ -47,8 +47,8 @@ _MOUSE_BTN_MAP = {
 
 
 class AndroidSocketController(ZPcController):
-    """Android 控制器：透過 127.0.0.1:27015 (LSPosed) 送出鍵鼠事件，
-    透過 127.0.0.1:27016 (Root device-service VirtualScreen) 擷取 1920x1080 RGB 畫面。
+    """Android 控制器：透过 127.0.0.1:27015 (LSPosed) 送出键鼠事件，
+    透过 127.0.0.1:27016 (Root device-service VirtualScreen) 撷取 1920x1080 RGB 画面。
     """
 
     def __init__(
@@ -123,7 +123,7 @@ class AndroidSocketController(ZPcController):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         greeting = sock.recv(64)
         if not greeting.startswith(b'READY'):
-            log.warning('27015 握手回應異常: %r', greeting)
+            log.warning('27015 握手回应异常: %r', greeting)
         self._input_sock = sock
         return sock
 
@@ -143,7 +143,7 @@ class AndroidSocketController(ZPcController):
                             pass
                         self._input_sock = None
                     if attempt == 1:
-                        log.error('27015 指令失敗 (%s): %s', cmd, e)
+                        log.error('27015 指令失败 (%s): %s', cmd, e)
                         return ''
         return ''
 
@@ -175,7 +175,7 @@ class AndroidSocketController(ZPcController):
                     header = self._recv_exact(sock, 12)
                     width, height, payload_len = struct.unpack('<III', header)
                     if width <= 0 or height <= 0 or payload_len < width * height * 4:
-                        raise ValueError(f'無效幀頭: {width}x{height} len={payload_len}')
+                        raise ValueError(f'无效帧头: {width}x{height} len={payload_len}')
                     raw = self._recv_exact(sock, payload_len)
                     arr = np.frombuffer(raw, dtype=np.uint8).reshape((height, width, 4))[:, :, :3].copy()
                     return arr
@@ -187,7 +187,7 @@ class AndroidSocketController(ZPcController):
                             pass
                         self._frame_sock = None
                     if attempt == 1:
-                        log.error('VirtualScreen 擷取失敗: %s', e)
+                        log.error('VirtualScreen 撷取失败: %s', e)
                         return None
         return None
 

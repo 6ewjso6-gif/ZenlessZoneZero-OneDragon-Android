@@ -14,13 +14,13 @@ class OneDragonForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val label = intent?.getStringExtra("label") ?: "一條龍任務"
+        val label = intent?.getStringExtra("label") ?: "一条龙任务"
         val channelId = "zzz_onedragon_run"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(channelId) == null) {
                 nm.createNotificationChannel(
-                    NotificationChannel(channelId, "一條龍背景執行", NotificationManager.IMPORTANCE_LOW)
+                    NotificationChannel(channelId, "一条龙背景执行", NotificationManager.IMPORTANCE_LOW)
                 )
             }
         }
@@ -31,7 +31,7 @@ class OneDragonForegroundService : Service() {
             Notification.Builder(this)
         }
         val notif = builder
-            .setContentTitle("絕區零一條龍運行中")
+            .setContentTitle("绝区零一条龙运行中")
             .setContentText(label)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
