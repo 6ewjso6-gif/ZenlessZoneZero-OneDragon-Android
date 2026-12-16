@@ -986,10 +986,11 @@ def _ensure_entered_game(ctx) -> bool:
     ctx.init_controller()
     ctx.controller.init_before_context_run()
     login_keywords = (
-        '按一下进入游戏', '点击进入游戏', 'Click to Enter', '点击登入', '点击登录', 'Tap to Log In',
-        '进入游戏', '进入游戏', 'Enter Game',
+        '按一下进入游戏', '按一下進入遊戲', '点击进入游戏', '点击進入遊戲',
+        'Click to Enter', '点击登入', '點擊登入', '点击登录', 'Tap to Log In',
+        '进入游戏', '進入遊戲', 'Enter Game',
     )
-    loading_keywords = ('加载', '加载', 'Loading', '下载', '下载', '进入游戏')
+    loading_keywords = ('加载', '加載', 'Loading', '下载', '下載', '进入游戏', '進入遊戲')
 
     for _ in range(25):
         if _stop_requested:
