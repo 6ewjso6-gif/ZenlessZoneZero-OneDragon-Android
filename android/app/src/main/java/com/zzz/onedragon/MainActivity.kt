@@ -138,6 +138,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
     var privilege by remember { mutableStateOf(PrivilegeState.CHECKING) }
     var vdReady by remember { mutableStateOf(false) }
     var vdStatus by remember { mutableStateOf("未启动") }
+    var vdError by remember { mutableStateOf<String?>(null) }
     var workDir by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var previewOn by remember { mutableStateOf(true) }
@@ -316,8 +317,10 @@ private fun OneDragonApp(activity: ComponentActivity) {
                 appendLog("[虚拟屏] $res")
                 if (res.startsWith("OK")) {
                     vdReady = true
+                    vdError = null
                     after()
                 } else {
+                    vdError = res.removePrefix("ERR ").take(600)
                     Toast.makeText(context, res, Toast.LENGTH_LONG).show()
                 }
             }
@@ -378,6 +381,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
                     privilege = privilege,
                     vdReady = vdReady,
                     vdStatus = vdStatus,
+                    vdError = vdError,
                     isRunning = TaskRuntime.isRunning,
                     preview = preview,
                     previewOn = previewOn,
@@ -546,6 +550,7 @@ private fun HomeTab(
     privilege: PrivilegeState,
     vdReady: Boolean,
     vdStatus: String,
+    vdError: String?,
     isRunning: Boolean,
     preview: Bitmap?,
     previewOn: Boolean,
@@ -600,9 +605,18 @@ private fun HomeTab(
                     PrivilegeState.READY -> {
                         Text(if (vdReady) "✅ 虚拟屏已就绪" else "Shizuku 已授权", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Text(
-                            if (vdReady) "虚拟屏状态：$vdStatus" else "点下方按钮创建虚拟屏并启动游戏。",
+                            if (vdReady) "虚拟屏状态：$vdStatus" else "点下方按钮创建虚拟屏。",
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!vdReady && vdError != null) {
+                            Text(
+                                "上次启动失败：$vdError",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     PrivilegeState.SHIZUKU_NOT_AUTHORIZED -> {
                         Text("授权 Shizuku 后即可使用", fontWeight = FontWeight.Bold, fontSize = 15.sp)
