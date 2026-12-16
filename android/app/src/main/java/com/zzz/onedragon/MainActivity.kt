@@ -249,6 +249,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     // 日志轮询
     LaunchedEffect(workDir) {
+        if (workDir == null) return@LaunchedEffect
         while (true) {
             delay(700)
             try {
