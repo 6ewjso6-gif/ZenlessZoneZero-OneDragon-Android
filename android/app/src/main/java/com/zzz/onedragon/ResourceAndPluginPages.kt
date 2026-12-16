@@ -72,7 +72,7 @@ fun ResourceManagementPage(
                     proxyInput = addr
                 }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[资源设定错误] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[资源设置错误] ${t.message}") }
             }
         }
     }
@@ -109,7 +109,7 @@ fun ResourceManagementPage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("下载与代理设定", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("下载与代理设置", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                         TextButton(onClick = { reload() }) { Text("重新整理") }
                     }
                     Text("资源下载源", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -341,14 +341,14 @@ fun PluginManagementPage(
                 )
                 tmpFile.delete()
                 withContext(Dispatchers.Main) {
-                    onLog("[插件] 汇入 ZIP: ${res.optString("message")}")
+                    onLog("[插件] 导入 ZIP: ${res.optString("message")}")
                 }
                 if (res.optBoolean("ok")) {
                     onPluginsChanged()
                     loadPlugins(false)
                 }
             } catch (t: Throwable) {
-                withContext(Dispatchers.Main) { onLog("[插件汇入错误] ${t.message}") }
+                withContext(Dispatchers.Main) { onLog("[插件导入错误] ${t.message}") }
             }
         }
     }
@@ -361,7 +361,7 @@ fun PluginManagementPage(
             FilterChip(selected = subTab == 1, onClick = { subTab = 1 }, label = { Text("插件商店") })
             Spacer(modifier = Modifier.weight(1f))
             if (subTab == 0) {
-                TextButton(onClick = { zipPicker.launch("application/zip") }) { Text("汇入 ZIP") }
+                TextButton(onClick = { zipPicker.launch("application/zip") }) { Text("导入 ZIP") }
             }
             TextButton(onClick = { loadPlugins(forceMarket = subTab == 1) }) { Text("刷新") }
         }

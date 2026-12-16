@@ -1,4 +1,4 @@
-"""Chaquopy Android 入口模组：提供桌面依赖垫片、完整一条龙 / 单独应用 / 设定读写与即时日志。"""
+"""Chaquopy Android 入口模组：提供桌面依赖垫片、完整一条龙 / 单独应用 / 设置读写与即时日志。"""
 from __future__ import annotations
 
 from collections import deque
@@ -1277,7 +1277,7 @@ def download_resource_model(work_dir: str, config_key: str) -> str:
                 break
 
     if param is None:
-        return json.dumps({'ok': False, 'message': f'找不到模型设定: {config_key}'}, ensure_ascii=False)
+        return json.dumps({'ok': False, 'message': f'找不到模型设置: {config_key}'}, ensure_ascii=False)
 
     log.info(f'[资源管理] 开始下载模型: {config_key}')
     downloader = ZipDownloader(param)
@@ -1293,7 +1293,7 @@ def download_resource_model(work_dir: str, config_key: str) -> str:
             ctx.init_ocr()
         except Exception as exc:
             log.error(f'[资源管理] 重新载入 OCR 失败: {exc}')
-    msg = f'{config_key} 下载并解压完成' if ok else f'{config_key} 下载失败，请检查网络或代理设定'
+    msg = f'{config_key} 下载并解压完成' if ok else f'{config_key} 下载失败，请检查网络或代理设置'
     log.info(f'[资源管理] {msg}')
     return json.dumps({'ok': bool(ok), 'message': msg}, ensure_ascii=False)
 
@@ -1379,7 +1379,7 @@ def plugin_action(work_dir: str, action: str, payload_json: str = '{}') -> str:
     if action == 'import_zip':
         zip_path = str(data.get('zip_path', '')).strip()
         if not zip_path or not os.path.isfile(zip_path):
-            return json.dumps({'ok': False, 'message': f'找不到 ZIP 档案: {zip_path}'}, ensure_ascii=False)
+            return json.dumps({'ok': False, 'message': f'找不到 ZIP 文件: {zip_path}'}, ensure_ascii=False)
         res = svc.import_plugin(zip_path, overwrite=True)
         if res.success:
             ctx.refresh_application_registration()

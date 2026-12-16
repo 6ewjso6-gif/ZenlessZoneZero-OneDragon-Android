@@ -214,7 +214,7 @@ object RootVirtualDisplayManager {
     }
 
     fun launchGame(packageName: String): String {
-        return sendLine(FRAME_PORT, "LAUNCH $packageName") ?: "ERR 虚拟屏服务未连线"
+        return sendLine(FRAME_PORT, "LAUNCH $packageName") ?: "ERR 虚拟屏服务未连接"
     }
 
     fun sendClick(x1920: Int, y1080: Int): Boolean {
