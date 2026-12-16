@@ -596,8 +596,11 @@ private fun HomeTab(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (privilege) {
                     PrivilegeState.READY -> {
-                        Text("✅ Shizuku 已就绪", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("虚拟屏状态：$vdStatus", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (vdReady) "✅ 虚拟屏已就绪" else "Shizuku 已授权", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(
+                            if (vdReady) "虚拟屏状态：$vdStatus" else "点下方按钮创建虚拟屏并启动游戏。",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     PrivilegeState.SHIZUKU_NOT_AUTHORIZED -> {
                         Text("授权 Shizuku 后即可使用", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -650,6 +653,14 @@ private fun HomeTab(
                         }
                     }
             )
+        }
+
+        // 虚拟屏准备（未就绪时提供一键入口）
+        if (privilege == PrivilegeState.READY && !vdReady && !isRunning) {
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onStart
+            ) { Text("启动虚拟屏") }
         }
 
         // 主按钮
