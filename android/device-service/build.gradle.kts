@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.zzz.onedragon.deviceservice"
-    compileSdk = 36
+    compileSdk = 34
 
     defaultConfig {
         minSdk = 29

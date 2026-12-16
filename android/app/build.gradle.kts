@@ -10,13 +10,12 @@ val repoRoot = rootProject.file("..")
 
 android {
     namespace = "com.zzz.onedragon"
-    compileSdk = 36
-    ndkVersion = "28.2.13676358"
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "com.zzz.onedragon"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 34
         versionCode = 4
         versionName = "1.4.0"
 
@@ -24,19 +23,6 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
 
-        externalNativeBuild {
-            cmake {
-                cppFlags += listOf("-std=c++20", "-O2", "-fvisibility=hidden")
-                arguments += listOf("-DANDROID_STL=c++_static")
-            }
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.31.6"
-        }
     }
 
     buildTypes {
@@ -83,6 +69,7 @@ chaquopy {
         }
         extractPackages("numpy", "cv2", "onnxruntime", "zzz_od")
         pip {
+            options("--no-index")
             options("--find-links", file("wheelhouse").absolutePath)
             install("-r", "requirements.txt")
         }
@@ -134,12 +121,12 @@ tasks.named("preBuild") {
 }
 
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    implementation(platform("androidx.compose:compose-bom:2024.02.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:aidl:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
