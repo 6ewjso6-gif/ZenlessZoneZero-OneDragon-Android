@@ -65,52 +65,63 @@ object RootVirtualDisplayManager {
         return "ERR 未授权 Shizuku 且无 Root 权限"
     }
 
+    @Volatile
+    private var shizukuProcess: ShizukuProcess? = null
+
     private fun startViaShizuku(context: Context): String {
         val apk = context.applicationInfo.sourceDir
-        val logFile = "/data/local/tmp/zzz_ds.log"
-        // 用 shell 身份从 APK 提取设备端 dex 和手柄 native 库到 /data/local/tmp；
-        // app 自己的私有目录 shell 读不到，/data/app 下的 APK 所有人可读。
-        val cmd = buildString {
-            append("unzip -o -p '").append(apk).append("' assets/zzz-device-service.jar > '").append(TMP_JAR).append("' 2>/dev/null || true; ")
-            append("chmod 644 '").append(TMP_JAR).append("'; ")
-            append("unzip -o -p '").append(apk).append("' lib/arm64-v8a/libuinput_gamepad.so > '").append(TMP_SO).append("' 2>/dev/null || true; ")
-            append("chmod 755 '").append(TMP_SO).append("'; ")
-            append("rm -f '").append(logFile).append("'; ")
-            append("setsid env CLASSPATH='").append(TMP_JAR).append("' /system/bin/app_process /system/bin --nice-name=zzz-ds ")
-            append("com.zzz.onedragon.deviceservice.Main --width 1920 --height 1080 --dpi 320 --port ").append(FRAME_PORT)
-            append(" --lib-dir /data/local/tmp > '").append(logFile).append("' 2>&1 </dev/null &")
+        // 第一步：用 Shizuku 的 shell 身份从 APK 提取设备端 dex 和手柄 native 库。
+        val extractCmd = buildString {
+            append("unzip -o -p '").append(apk).append("' assets/zzz-device-service.jar > '").append(TMP_JAR).append("'; ")
+            append("unzip -o -p '").append(apk).append("' lib/arm64-v8a/libuinput_gamepad.so > '").append(TMP_SO).append("'; ")
+            append("chmod 644 '").append(TMP_JAR).append("'; chmod 755 '").append(TMP_SO).append("'")
         }
-        return try {
-            val proc = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", cmd))
-            drainBriefly(proc)
-            proc.close()
-            waitForFrame(logFile) { t -> readShizukuLog(t) }
-        } catch (e: Exception) {
-            "ERR Shizuku 执行失败: ${e.message}"
-        }
-    }
-
-    /** 启动命令应很快返回；读出输出但最多等 1.5 秒，避免管道未关闭时卡住。 */
-    private fun drainBriefly(proc: ShizukuProcess) {
-        val t = Thread {
-            try {
-                proc.stdout.bufferedReader().use { it.readText() }
-            } catch (_: Exception) {
-            }
-        }
-        t.isDaemon = true
-        t.start()
-        t.join(1500)
-    }
-
-    private fun readShizukuLog(path: String): String {
-        return try {
-            val p = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", "cat '$path' 2>/dev/null | tail -n 10"))
-            val out = p.stdout.bufferedReader().readText()
+        try {
+            val p = ShizukuAccess.newProcess(arrayOf("/system/bin/sh", "-c", extractCmd))
+            p.waitFor()
             p.close()
-            out
-        } catch (_: Exception) {
-            ""
+        } catch (e: Exception) {
+            return "ERR Shizuku 释放文件失败: ${e.message}"
+        }
+        // 第二步：直接用 Shizuku 启动 app_process（进程常驻，由 App 持有句柄）。
+        return try {
+            val proc = ShizukuAccess.newProcess(
+                arrayOf(
+                    "/system/bin/app_process", "/system/bin", "--nice-name=zzz-ds",
+                    "com.zzz.onedragon.deviceservice.Main",
+                    "--width", "1920", "--height", "1080", "--dpi", "320",
+                    "--port", FRAME_PORT.toString(), "--lib-dir", "/data/local/tmp"
+                ),
+                arrayOf("CLASSPATH=$TMP_JAR"),
+                null
+            )
+            shizukuProcess = proc
+            val logLines = java.util.Collections.synchronizedList(ArrayList<String>())
+            Thread {
+                try {
+                    proc.stdout.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            if (logLines.size > 50) logLines.removeAt(0)
+                            logLines.add(line)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }.apply { isDaemon = true }.start()
+            Thread {
+                try {
+                    proc.stderr.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            if (logLines.size > 50) logLines.removeAt(0)
+                            logLines.add(line)
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }.apply { isDaemon = true }.start()
+            waitForFrame("") { logLines.joinToString("\n") }
+        } catch (e: Exception) {
+            "ERR Shizuku 启动设备服务失败: ${e.message}"
         }
     }
 
@@ -177,6 +188,8 @@ object RootVirtualDisplayManager {
 
     fun stopService(): String {
         val resp = sendLine(FRAME_PORT, "QUIT")
+        shizukuProcess?.destroy()
+        shizukuProcess = null
         activeMode = "none"
         return resp ?: "已停止"
     }
