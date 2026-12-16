@@ -2,6 +2,7 @@ package com.zzz.onedragon
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -77,7 +78,7 @@ private val DarkScheme = darkColorScheme(
 fun OneDragonTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (androidx.compose.foundation.isSystemInDarkTheme()) DarkScheme else LightScheme,
-        shapes = MaterialTheme.shapes.copy(
+        shapes = Shapes(
             small = RoundedCornerShape(12.dp),
             medium = RoundedCornerShape(16.dp),
             large = RoundedCornerShape(22.dp),
