@@ -2,7 +2,6 @@ package com.zzz.onedragon
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
 import java.io.BufferedReader
 import java.io.DataInputStream
 import java.io.File
