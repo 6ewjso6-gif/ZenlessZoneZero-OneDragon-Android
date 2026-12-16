@@ -692,6 +692,17 @@ private fun HomeTab(
                 onClick = onStart
             ) { Text("开始一条龙", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
+        // 运行中或刚结束：显示最新一行日志摘要
+        val lastLine = logs.trim().lines().lastOrNull()?.takeIf { it.isNotBlank() }
+        if (lastLine != null && (isRunning || logsExpanded.not())) {
+            Text(
+                "最新：" + lastLine.take(120),
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
 
         // 高级（默认折叠）
         Row(
