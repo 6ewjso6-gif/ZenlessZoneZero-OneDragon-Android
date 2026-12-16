@@ -76,7 +76,7 @@ object RootVirtualDisplayManager {
             append("unzip -o -p '").append(apk).append("' lib/arm64-v8a/libuinput_gamepad.so > '").append(TMP_SO).append("' 2>/dev/null || true; ")
             append("chmod 755 '").append(TMP_SO).append("'; ")
             append("rm -f '").append(logFile).append("'; ")
-            append("nohup env CLASSPATH='").append(TMP_JAR).append("' /system/bin/app_process /system/bin --nice-name=zzz-ds ")
+            append("setsid env CLASSPATH='").append(TMP_JAR).append("' /system/bin/app_process /system/bin --nice-name=zzz-ds ")
             append("com.zzz.onedragon.deviceservice.Main --width 1920 --height 1080 --dpi 320 --port ").append(FRAME_PORT)
             append(" --lib-dir /data/local/tmp > '").append(logFile).append("' 2>&1 </dev/null &")
         }
