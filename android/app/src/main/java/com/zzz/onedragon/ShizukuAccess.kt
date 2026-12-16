@@ -30,23 +30,6 @@ object ShizukuAccess {
         runCatching { Shizuku.requestPermission(PERMISSION_REQUEST_CODE) }
     }
 
-    private val listenerHolder = java.util.concurrent.CopyOnWriteArrayList<Shizuku.OnRequestPermissionResultListener>()
-
-    fun addPermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        if (listenerHolder.isEmpty()) {
-            runCatching { Shizuku.addRequestPermissionResultListener { code, result ->
-                listenerHolder.forEach { it.onRequestPermissionResult(code, result) }
-            } }
-        }
-        listenerHolder.add(listener)
-    }
-
-    fun removePermissionResultListener(listener: Shizuku.OnRequestPermissionResultListener) {
-        listenerHolder.remove(listener)
-        if (listenerHolder.isEmpty()) {
-            runCatching { Shizuku.removeRequestPermissionResultListener { _, _ -> } }
-        }
-    }
 
     fun newProcess(argv: Array<String>, env: Array<String>? = null, cwd: String? = null): ShizukuProcess {
         if (!isReady()) throw IllegalStateException("Shizuku 未授权或版本过低")

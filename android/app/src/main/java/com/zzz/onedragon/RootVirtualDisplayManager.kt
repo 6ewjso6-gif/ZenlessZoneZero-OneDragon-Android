@@ -90,11 +90,17 @@ object RootVirtualDisplayManager {
         }
     }
 
+    /** 启动命令应很快返回；读出输出但最多等 1.5 秒，避免管道未关闭时卡住。 */
     private fun drainBriefly(proc: ShizukuProcess) {
-        try {
-            proc.stdout.bufferedReader().use { it.readText() }
-        } catch (_: Exception) {
+        val t = Thread {
+            try {
+                proc.stdout.bufferedReader().use { it.readText() }
+            } catch (_: Exception) {
+            }
         }
+        t.isDaemon = true
+        t.start()
+        t.join(1500)
     }
 
     private fun readShizukuLog(path: String): String {
@@ -161,7 +167,7 @@ object RootVirtualDisplayManager {
 
     /** 轮询端口等待设备端服务就绪；超时才读取日志。 */
     private fun waitForFrame(logPath: String, readLog: (String) -> String): String {
-        repeat(30) {
+        repeat(50) {
             Thread.sleep(200)
             pingFrameService()?.let { return "OK $it" }
         }
