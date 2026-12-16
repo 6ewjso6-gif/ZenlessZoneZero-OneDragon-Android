@@ -1,4 +1,4 @@
-"""戰鬥 HUD 守衛（供手把戰鬥流程複用）。"""
+"""战斗 HUD 守卫（供手把战斗流程复用）。"""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 class MacBattleHudGuard:
-    """只接受普通攻擊按鈕或明確的連攜角色頭像，不接受結算畫面。"""
+    """只接受普通攻击按钮或明确的连携角色头像，不接受结算画面。"""
 
     def __init__(self, battle: AutoBattleContext) -> None:
         self.battle: AutoBattleContext = battle
@@ -35,7 +35,7 @@ class MacBattleHudGuard:
 
 
 class MacBattleInputScope:
-    """單場戰鬥輸入狀態。"""
+    """单场战斗输入状态。"""
 
     def __init__(self, hud_check: Callable[[MatLike], bool]) -> None:
         self._hud_check: Callable[[MatLike], bool] = hud_check
