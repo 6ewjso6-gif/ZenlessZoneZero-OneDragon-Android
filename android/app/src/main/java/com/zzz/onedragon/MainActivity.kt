@@ -916,8 +916,9 @@ private fun SettingsPage(
     var sub by remember { mutableIntStateOf(0) }
     var showGameKeys by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
+        // 标题 + 分段选择固定在顶部，不随内容滚动
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             ScreenTitle("设置")
@@ -926,8 +927,17 @@ private fun SettingsPage(
                 selected = sub,
                 onSelect = { sub = it },
             )
-            when (sub) {
-                0 -> {
+        }
+        when (sub) {
+            // 资源页内部自带 LazyColumn，不能再套 verticalScroll，否则高度约束无限大会崩溃
+            1 -> Box(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                ResourceManagementPage(workDirPath = workDir, onLog = onLog)
+            }
+            else -> Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (sub == 0) {
                     PanelCard(padding = PaddingValues(0.dp)) {
                         SettingRow(
                             "游戏区服",
@@ -979,24 +989,24 @@ private fun SettingsPage(
                     if (lastLine != null) {
                         Notice("最新日志：${lastLine.take(140)}", tone = Tone.NEUTRAL, icon = ZzzIcons.Info)
                     }
-                }
-                1 -> ResourceManagementPage(workDirPath = workDir, onLog = onLog)
-                else -> PanelCard(padding = PaddingValues(0.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("运行日志", style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = onClearLogs) { Text("清空") }
+                } else {
+                    PanelCard(padding = PaddingValues(0.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("运行日志", style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = onClearLogs) { Text("清空") }
+                        }
+                        RowDivider()
+                        Text(
+                            text = logs.ifBlank { "暂无日志" },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        )
                     }
-                    RowDivider()
-                    Text(
-                        text = logs.ifBlank { "暂无日志" },
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        modifier = Modifier.fillMaxWidth().height(360.dp).padding(12.dp).verticalScroll(rememberScrollState()),
-                    )
                 }
             }
         }
