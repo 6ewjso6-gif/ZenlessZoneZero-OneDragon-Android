@@ -241,15 +241,33 @@ object RootVirtualDisplayManager {
         }
     }
 
-    fun fetchPreviewBitmap(): Bitmap? {
-        return try {
-            Socket().use { s ->
-                s.connect(InetSocketAddress(HOST, FRAME_PORT), 1500)
-                s.soTimeout = 3000
-                s.getOutputStream().write("FRAME\n".toByteArray(StandardCharsets.UTF_8))
-                s.getOutputStream().flush()
+    // 预览连接复用：只建一条连接，避免每帧新建 socket 和 8MB 拷贝造成掉帧
+    private var pvSocket: Socket? = null
+    private var pvIn: DataInputStream? = null
+    private var pvOut: java.io.OutputStream? = null
+    private val pvLock = Any()
+    @Volatile
+    private var pvLastSeq: Long = 0L
 
-                val dis = DataInputStream(s.getInputStream())
+    /** 读取最新预览帧；缩到 480x270 用于界面展示，最多每 500ms 抓一次。 */
+    fun fetchPreviewBitmap(): Bitmap? {
+        return synchronized(pvLock) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - pvLastSeq < 450L) return null
+            try {
+                if (pvSocket == null || pvSocket!!.isClosed) {
+                    val s = Socket()
+                    s.connect(InetSocketAddress(HOST, FRAME_PORT), 1200)
+                    s.soTimeout = 2500
+                    s.tcpNoDelay = true
+                    pvSocket = s
+                    pvOut = s.getOutputStream()
+                    pvIn = DataInputStream(s.getInputStream())
+                }
+                pvOut!!.write("FRAME\n".toByteArray(StandardCharsets.UTF_8))
+                pvOut!!.flush()
+
+                val dis = pvIn!!
                 val hdr = ByteArray(12)
                 dis.readFully(hdr)
                 val bb = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN)
@@ -260,14 +278,18 @@ object RootVirtualDisplayManager {
 
                 val rgba = ByteArray(len)
                 dis.readFully(rgba)
+                pvLastSeq = now
                 val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 bmp.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
-                Bitmap.createScaledBitmap(bmp, 640, 360, true).also {
+                // 直接缩到展示尺寸，避免全尺寸 Bitmap 占内存卡顿
+                Bitmap.createScaledBitmap(bmp, 480, 270, true).also {
                     if (it !== bmp) bmp.recycle()
                 }
+            } catch (_: Exception) {
+                try { pvSocket?.close() } catch (_: Exception) {}
+                pvSocket = null; pvIn = null; pvOut = null
+                null
             }
-        } catch (_: Exception) {
-            null
         }
     }
 

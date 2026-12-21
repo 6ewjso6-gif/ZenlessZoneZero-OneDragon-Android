@@ -19,6 +19,8 @@ class GameRegionEnum(Enum):
 
     CN = ConfigItem('国服', 'cn')
     CNB = ConfigItem('B服', 'cn_b')
+    CLOUD = ConfigItem('云·绝区零（官服云游戏）', 'cloud')
+    CLOUD_INTL = ConfigItem('云·绝区零（国际服云游戏）', 'cloud_intl')
     AMERICA = ConfigItem('美服', 'us')
     EUROPE = ConfigItem('欧服', 'eu')
     ASIA = ConfigItem('亚服', 'asia')
@@ -139,11 +141,25 @@ class GameAccountConfig(YamlConfig):
         客户端类型: 国服 / B服 / 国际服 是三个不同的游戏客户端, 各自保存独立的登录状态。
         国际服的所有区服(亚服、美服、欧服、港澳台服)共用同一个客户端。
         """
-        if self.game_region == GameRegionEnum.CN.value.value:
+        if self.game_region in (GameRegionEnum.CN.value.value, GameRegionEnum.CLOUD.value.value):
             return 'cn'
         elif self.game_region == GameRegionEnum.CNB.value.value:
             return 'cnb'
         return 'intl'
+
+    @property
+    def is_cloud(self) -> bool:
+        """是否云游戏客户端。"""
+        return self.game_region in (GameRegionEnum.CLOUD.value.value, GameRegionEnum.CLOUD_INTL.value.value)
+
+    @property
+    def effective_region(self) -> str:
+        """云游戏按对应宿主区服处理：官服云走国服逻辑，国际服云走国际服逻辑。"""
+        if self.game_region == GameRegionEnum.CLOUD.value.value:
+            return GameRegionEnum.CN.value.value
+        if self.game_region == GameRegionEnum.CLOUD_INTL.value.value:
+            return GameRegionEnum.ASIA.value.value
+        return self.game_region
 
     @property
     def game_refresh_hour_offset(self) -> int:

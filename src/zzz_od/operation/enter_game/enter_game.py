@@ -70,7 +70,7 @@ class EnterGame(ZOperation):
         self.interact_ignore_word_list.clear()
 
         # B服登录时采用BitBlt截图
-        if self.ctx.game_account_config.game_region == GameRegionEnum.CNB.value.value:
+        if self.ctx.game_account_config.effective_region == GameRegionEnum.CNB.value.value:
             log.info('检测到B服登录, 使用Bitblt截图方式')
             self.ctx.controller.screenshot_controller.init_screenshot(ScreenshotMethodEnum.BITBLT.value.value)
 
@@ -158,8 +158,8 @@ class EnterGame(ZOperation):
             return self.round_by_find_and_click_area(screen, '打开游戏', 'B服新-同意隐私政策')
         # endregion
 
-        if self.ctx.game_account_config.game_region != GameRegionEnum.CN.value.value \
-                and self.ctx.game_account_config.game_region != GameRegionEnum.CNB.value.value:
+        if self.ctx.game_account_config.effective_region != GameRegionEnum.CN.value.value \
+                and self.ctx.game_account_config.effective_region != GameRegionEnum.CNB.value.value:
             return self.check_screen_intl(screen)
 
         return None
@@ -323,7 +323,7 @@ class EnterGame(ZOperation):
     def check_server(self) -> OperationRoundResult:
         self.round_by_click_area('打开游戏', '国际服-换服', success_wait=1)
 
-        game_region = self.ctx.game_account_config.game_region
+        game_region = self.ctx.game_account_config.effective_region
         if game_region == GameRegionEnum.EUROPE.value.value:
             area_name = '国际服-换服-欧洲'
         elif game_region == GameRegionEnum.AMERICA.value.value:
@@ -688,7 +688,7 @@ class EnterGame(ZOperation):
     # B服登录后恢复原有截图方法
     # noinspection PyUnusedLocal
     def restore_screenshot_func(self, result: OperationResult) -> None:
-        if self.ctx.game_account_config.game_region == GameRegionEnum.CNB.value.value:
+        if self.ctx.game_account_config.effective_region == GameRegionEnum.CNB.value.value:
             log.info('B服登录结束, 恢复原来的截图方式: ' + self.screenshot_func)
             self.ctx.controller.screenshot_controller.init_screenshot(self.screenshot_func)
 
