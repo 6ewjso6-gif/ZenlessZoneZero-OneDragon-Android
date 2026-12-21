@@ -346,6 +346,11 @@ private fun OneDragonApp(activity: ComponentActivity) {
         val pkg = gamePackageFor(gameRegion)
         ensureVirtualDisplayThen {
             runTask("一条龙日常") { dir ->
+                // 先把本应用和游戏加入系统电池白名单，避免 MIUI「游戏加速」清理后台时把脚本一起清掉
+                runCatching {
+                    val wl = RootVirtualDisplayManager.addToBatteryWhitelist(context.packageName, pkg)
+                    if (wl.isNotBlank()) appendLog("[白名单] $wl")
+                }
                 runCatching { RootVirtualDisplayManager.launchGame(pkg) }
                 Py.module().callAttr("run_one_dragon", dir).toString()
             }
@@ -511,7 +516,12 @@ private fun OneDragonApp(activity: ComponentActivity) {
                     onRunApp = { item ->
                         ensureVirtualDisplayThen {
                             runTask(item.appName) { dir ->
-                                runCatching { RootVirtualDisplayManager.launchGame(gamePackageFor(gameRegion)) }
+                                runCatching {
+                                    val pkg = gamePackageFor(gameRegion)
+                                    val wl = RootVirtualDisplayManager.addToBatteryWhitelist(context.packageName, pkg)
+                                    if (wl.isNotBlank()) appendLog("[白名单] $wl")
+                                    RootVirtualDisplayManager.launchGame(pkg)
+                                }
                                 Py.module().callAttr("run_app", dir, item.appId, false).toString()
                             }
                         }

@@ -39,6 +39,20 @@ object ShizukuAccess {
     }
 
 
+    /** 用 Shizuku 的 shell 身份跑一条命令，返回 stdout（失败返回空串）。 */
+    fun execShell(command: String): String {
+        return try {
+            val p = newProcess(arrayOf("/system/bin/sh", "-c", command))
+            val out = p.stdout.bufferedReader().use { it.readText() }
+            p.stderr.close()
+            p.waitFor()
+            p.close()
+            out
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
     fun newProcess(argv: Array<String>, env: Array<String>? = null, cwd: String? = null): ShizukuProcess {
         if (!isReady()) throw IllegalStateException("Shizuku 未授权或版本过低")
         val service = IShizukuService.Stub.asInterface(Shizuku.getBinder())

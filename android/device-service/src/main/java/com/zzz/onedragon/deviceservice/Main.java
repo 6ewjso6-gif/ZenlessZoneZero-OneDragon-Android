@@ -101,8 +101,11 @@ public final class Main {
     private static final int FLAG_TRUSTED = 1 << 10;
     private static final int FLAG_OWN_DISPLAY_GROUP = 1 << 11;
     private static final int FLAG_ALWAYS_UNLOCKED = 1 << 12;
+    private static final int FLAG_TOUCH_FEEDBACK_DISABLED = 1 << 13;
     private static final int FLAG_OWN_FOCUS = 1 << 14;
     private static final int FLAG_DEVICE_DISPLAY_GROUP = 1 << 15;
+    /** 不抢占实体屏的顶层焦点：否则 MIUI/HyperOS 会判定游戏到了前台，触发 GameClean 把本应用强制停止。 */
+    private static final int FLAG_STEAL_TOP_FOCUS_DISABLED = 1 << 16;
 
     private static int sWidth = 1920;
     private static int sHeight = 1080;
@@ -393,19 +396,20 @@ public final class Main {
     }
 
     private static int buildDisplayFlags() {
+        // flags 照 March7thAssistant 的 VirtualScreen.flagsFor 配：公开、独立内容、支持触摸、随内容旋转。
+        // 关键是 Android 14 起加上 FLAG_STEAL_TOP_FOCUS_DISABLED，让虚拟屏里的游戏不抢实体屏顶层焦点，
+        // 否则 MIUI/HyperOS 的「游戏加速」会判定游戏已到前台，触发 GameClean 把本应用整个强制停止。
         int flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC
+                | DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
                 | DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY
                 | FLAG_SUPPORTS_TOUCH
                 | FLAG_ROTATES_WITH_CONTENT
-                | FLAG_DESTROY_CONTENT_ON_REMOVAL
-                | FLAG_TRUSTED
-                | FLAG_OWN_DISPLAY_GROUP
-                | FLAG_ALWAYS_UNLOCKED;
+                | FLAG_DESTROY_CONTENT_ON_REMOVAL;
         if (Build.VERSION.SDK_INT >= 33) {
-            flags |= FLAG_OWN_FOCUS;
+            flags |= FLAG_TRUSTED | FLAG_OWN_DISPLAY_GROUP | FLAG_ALWAYS_UNLOCKED | FLAG_TOUCH_FEEDBACK_DISABLED;
         }
         if (Build.VERSION.SDK_INT >= 34) {
-            flags |= FLAG_DEVICE_DISPLAY_GROUP;
+            flags |= FLAG_OWN_FOCUS | FLAG_DEVICE_DISPLAY_GROUP | FLAG_STEAL_TOP_FOCUS_DISABLED;
         }
         return flags;
     }

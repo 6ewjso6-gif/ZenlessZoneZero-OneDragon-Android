@@ -213,6 +213,21 @@ object RootVirtualDisplayManager {
         }
     }
 
+    /**
+     * 把本应用和游戏加入系统电池白名单，避免 MIUI/HyperOS 的「游戏加速」清理后台时把脚本一起清掉。
+     * 用 Shizuku 的 shell 身份执行 dumpsys deviceidle whitelist +包名（不需要 Root）。
+     */
+    fun addToBatteryWhitelist(vararg packages: String): String {
+        if (!ShizukuAccess.isReady()) return ""
+        val sb = StringBuilder()
+        for (pkg in packages) {
+            if (pkg.isBlank()) continue
+            val out = ShizukuAccess.execShell("dumpsys deviceidle whitelist +$pkg 2>&1")
+            sb.append(pkg).append('=').append(out.trim()).append(';')
+        }
+        return sb.toString()
+    }
+
     fun launchGame(packageName: String): String {
         return sendLine(FRAME_PORT, "LAUNCH $packageName") ?: "ERR 虚拟屏服务未连接"
     }
