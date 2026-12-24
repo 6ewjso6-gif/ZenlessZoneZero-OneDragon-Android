@@ -214,6 +214,8 @@ private fun OneDragonApp(activity: ComponentActivity) {
             runCatching { ShizukuAccess.requestPermission() }
         }
         withContext(Dispatchers.IO) {
+            // 上次被杀没来得及恢复的静音要补上，避免游戏一直没声音
+            runCatching { GameAudioMute.recoverPending(context) }
             try {
                 val dir = AssetExtractor.ensureExtracted(context)
                 withContext(Dispatchers.Main) { workDir = dir.absolutePath }
@@ -309,6 +311,13 @@ private fun OneDragonApp(activity: ComponentActivity) {
             } catch (t: Throwable) {
                 withContext(Dispatchers.Main) { appendLog("✗ 失败 [$label]: ${t.message}") }
             } finally {
+                // 任务结束（正常完成 / 失败 / 停止）都要恢复游戏声音，否则游戏会一直静音
+                val muteLog = withContext(Dispatchers.IO) {
+                    runCatching { GameAudioMute.restore(context) }.getOrNull().orEmpty()
+                }
+                if (muteLog.isNotBlank()) {
+                    withContext(Dispatchers.Main) { appendLog("[声音] $muteLog") }
+                }
                 OneDragonForegroundService.stop(activity)
                 withContext(Dispatchers.Main) {
                     TaskRuntime.isRunning = false
@@ -351,6 +360,11 @@ private fun OneDragonApp(activity: ComponentActivity) {
                     val wl = RootVirtualDisplayManager.addToBatteryWhitelist(context.packageName, pkg)
                     if (wl.isNotBlank()) appendLog("[白名单] $wl")
                 }
+                // 跟三月七一样默认运行时静音游戏（只静音游戏，不影响其他应用，任务结束自动恢复）
+                if (GameAudioMute.isEnabled(context)) {
+                    val muteMsg = runCatching { GameAudioMute.mute(context, pkg) }.getOrDefault("")
+                    if (muteMsg.isNotBlank()) appendLog("[声音] $muteMsg")
+                }
                 runCatching { RootVirtualDisplayManager.launchGame(pkg) }
                 Py.module().callAttr("run_one_dragon", dir).toString()
             }
@@ -359,6 +373,7 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     var openRegionPicker by remember { mutableStateOf(false) }
     var openControlPicker by remember { mutableStateOf(false) }
+    var muteGame by remember { mutableStateOf(GameAudioMute.isEnabled(context)) }
 
     BackHandler(openRegionPicker) { openRegionPicker = false }
     BackHandler(openControlPicker) { openControlPicker = false }
@@ -525,6 +540,10 @@ private fun OneDragonApp(activity: ComponentActivity) {
                                     val pkg = gamePackageFor(gameRegion)
                                     val wl = RootVirtualDisplayManager.addToBatteryWhitelist(context.packageName, pkg)
                                     if (wl.isNotBlank()) appendLog("[白名单] $wl")
+                                    if (GameAudioMute.isEnabled(context)) {
+                                        val muteMsg = runCatching { GameAudioMute.mute(context, pkg) }.getOrDefault("")
+                                        if (muteMsg.isNotBlank()) appendLog("[声音] $muteMsg")
+                                    }
                                     RootVirtualDisplayManager.launchGame(pkg)
                                 }
                                 Py.module().callAttr("run_app", dir, item.appId, false).toString()
@@ -539,6 +558,11 @@ private fun OneDragonApp(activity: ComponentActivity) {
                     controlMode = controlMode,
                     gameSettings = gameSettings,
                     logs = TaskRuntime.logs,
+                    muteGame = muteGame,
+                    onMuteGameChange = {
+                        GameAudioMute.setEnabled(context, it)
+                        muteGame = it
+                    },
                     onOpenRegion = { openRegionPicker = true },
                     onOpenControl = { openControlPicker = true },
                     onSelectInstance = { idx ->
@@ -918,6 +942,8 @@ private fun SettingsPage(
     controlMode: String,
     gameSettings: JSONArray,
     logs: String,
+    muteGame: Boolean,
+    onMuteGameChange: (Boolean) -> Unit,
     onOpenRegion: () -> Unit,
     onOpenControl: () -> Unit,
     onSelectInstance: (Int) -> Unit,
@@ -967,6 +993,14 @@ private fun SettingsPage(
                             icon = ZzzIcons.Gamepad,
                             value = if (controlMode == "gamepad") "手柄模式" else "键鼠模式",
                             onClick = onOpenControl,
+                        )
+                        RowDivider()
+                        SwitchRow(
+                            title = "运行时静音游戏",
+                            checked = muteGame,
+                            onChange = onMuteGameChange,
+                            summary = "只静音游戏，不影响其他应用，任务结束自动恢复",
+                            icon = ZzzIcons.Info,
                         )
                         RowDivider()
                         SettingRow(
