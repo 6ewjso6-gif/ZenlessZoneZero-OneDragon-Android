@@ -17,6 +17,8 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.InputEvent;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 
@@ -128,9 +130,10 @@ public final class Main {
 
         try {
             initVirtualDisplay();
-            initGamepad();
+            // 不再创建设备级 uinput 手柄：它是全局输入设备，虚拟屏不抢焦点时按键会落到实体屏
+            // （B 键还会被系统转成 BACK 把本应用退出）。手柄改为带 displayId 的定向注入（见 injectGamepadState）。
             startSocketServer();
-            System.out.println("ZZZ_DEVICE_SERVICE_READY displayId=" + sDisplayId + " port=" + sPort + " gamepad=" + sGamepadReady);
+            System.out.println("ZZZ_DEVICE_SERVICE_READY displayId=" + sDisplayId + " port=" + sPort + " gamepad=direct");
             System.out.flush();
             Looper.loop();
         } catch (Throwable t) {
@@ -212,7 +215,7 @@ public final class Main {
                 sInjectTargeted.setAccessible(true);
             } catch (NoSuchMethodException ignored) {}
         }
-        sSetDisplayId = MotionEvent.class.getMethod("setDisplayId", int.class);
+        sSetDisplayId = InputEvent.class.getMethod("setDisplayId", int.class);
     }
 
     private static long sLastFocusTouchMs = 0L;
@@ -231,20 +234,103 @@ public final class Main {
         }
     }
 
-    private static void injectMotion(MotionEvent ev) throws Exception {
+
+    // ---- 定向手柄注入（走 displayId，不用 uinput 全局设备）----
+    // 虚拟屏开了 FLAG_STEAL_TOP_FOCUS_DISABLED 不抢焦点，uinput 手柄的按键会全部落到实体屏的焦点窗口，
+    // 其中 B 键被系统转成 BACK 把我们自己的 App 退回桌面。改成带 displayId 的定向注入后事件只进虚拟屏。
+    private static final int[] sButtonKeycodes = {
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X,
+            KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1,
+            KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START,
+            KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_MODE,
+    };
+    private static int sInjectedButtons = 0;
+    private static float[] sInjectedAxes = new float[8];
+    private static boolean sAxesInitialized = false;
+
+    private static boolean injectKeyEvent(int keyCode, int action) throws Exception {
         ensureInputInjector();
+        long now = SystemClock.uptimeMillis();
+        KeyEvent ev = new KeyEvent(now, now, action, keyCode, 0, 0, 0, 0, 0, InputDevice.SOURCE_GAMEPAD);
         sSetDisplayId.invoke(ev, sDisplayId);
-        invokeInject(ev);
+        return invokeInject(ev);
     }
 
-    private static void invokeInject(InputEvent ev) throws Exception {
-        if (sInjectTargeted != null) {
-            try {
-                sInjectTargeted.invoke(sInputManager, ev, 1, android.os.Process.SHELL_UID);
-                return;
-            } catch (Throwable ignored) {}
+    private static void injectJoystickAxes(float hatX, float hatY, float lx, float ly,
+                                           float rx, float ry, float lt, float rt) throws Exception {
+        ensureInputInjector();
+        long now = SystemClock.uptimeMillis();
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[1];
+        props[0] = new MotionEvent.PointerProperties();
+        props[0].id = 0;
+        props[0].toolType = MotionEvent.TOOL_TYPE_UNKNOWN;
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[1];
+        coords[0] = new MotionEvent.PointerCoords();
+        coords[0].setAxisValue(MotionEvent.AXIS_HAT_X, hatX);
+        coords[0].setAxisValue(MotionEvent.AXIS_HAT_Y, hatY);
+        coords[0].setAxisValue(MotionEvent.AXIS_X, lx);
+        coords[0].setAxisValue(MotionEvent.AXIS_Y, ly);
+        coords[0].setAxisValue(MotionEvent.AXIS_RX, rx);
+        coords[0].setAxisValue(MotionEvent.AXIS_RY, ry);
+        coords[0].setAxisValue(MotionEvent.AXIS_LTRIGGER, lt);
+        coords[0].setAxisValue(MotionEvent.AXIS_RTRIGGER, rt);
+        MotionEvent ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 1, props, coords,
+                0, 0, 1.0f, 1.0f, 0, 0, InputDevice.SOURCE_JOYSTICK, 0);
+        try {
+            injectMotion(ev);
+        } finally {
+            ev.recycle();
         }
-        sInjectInputEvent.invoke(sInputManager, ev, 1);
+    }
+
+    private static String injectGamepadState(int buttons, int hatX, int hatY, int lx, int ly,
+                                             int rx, int ry, int lt, int rt) {
+        if (sDisplayId <= 0) return "ERR no_virtual_display";
+        try {
+            // 1) 按键变化 → KeyEvent(DOWN/UP)，source=GAMEPAD，displayId=虚拟屏
+            int changed = buttons ^ sInjectedButtons;
+            for (int i = 0; i < sButtonKeycodes.length; i++) {
+                int bit = 1 << i;
+                if ((changed & bit) == 0) continue;
+                int action = (buttons & bit) != 0 ? KeyEvent.ACTION_DOWN : KeyEvent.ACTION_UP;
+                injectKeyEvent(sButtonKeycodes[i], action);
+            }
+            sInjectedButtons = buttons;
+
+            // 2) 轴变化 → MotionEvent(SOURCE_JOYSTICK)，同样带 displayId
+            float[] axes = new float[] {
+                    hatX, hatY,
+                    lx / 32767.0f, ly / 32767.0f,
+                    rx / 32767.0f, ry / 32767.0f,
+                    lt / 255.0f, rt / 255.0f,
+            };
+            boolean diff = !sAxesInitialized;
+            if (!diff) {
+                for (int i = 0; i < axes.length; i++) {
+                    if (Math.abs(axes[i] - sInjectedAxes[i]) > 1e-4f) { diff = true; break; }
+                }
+            }
+            if (diff) {
+                sInjectedAxes = axes;
+                sAxesInitialized = true;
+                injectJoystickAxes(axes[0], axes[1], axes[2], axes[3], axes[4], axes[5], axes[6], axes[7]);
+            }
+            return "OK\n";
+        } catch (Throwable t) {
+            return "ERR " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\n";
+        }
+    }
+
+    private static boolean injectMotion(MotionEvent ev) throws Exception {
+        ensureInputInjector();
+        sSetDisplayId.invoke(ev, sDisplayId);
+        return invokeInject(ev);
+    }
+
+    /** 按事件上已设置的 displayId 注入，返回系统是否把它派发给了窗口。 */
+    private static boolean invokeInject(InputEvent ev) throws Exception {
+        Object res = sInjectInputEvent.invoke(sInputManager, ev, 1);
+        return Boolean.TRUE.equals(res);
     }
 
     private static void injectTouchTap(float x, float y, int holdMs) throws Exception {
@@ -638,16 +724,15 @@ public final class Main {
                     }
                     out.write(resp.getBytes(StandardCharsets.UTF_8));
                     out.flush();
+
                 } else if (cmd.equals("GP_PING")) {
-                    String resp = sGamepadReady ? "OK gamepad=1\n" : ("ERR " + sGamepadError + "\n");
+                    String resp = sDisplayId > 0 ? "OK gamepad=1\n" : "ERR no_virtual_display\n";
                     out.write(resp.getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 } else if (cmd.startsWith("GP_TAP ")) {
                     String[] parts = cmd.substring(7).trim().split("\\s+");
                     String resp;
-                    if (!sGamepadReady) {
-                        resp = "ERR " + sGamepadError + "\n";
-                    } else if (parts.length >= 10) {
+                    if (parts.length >= 10) {
                         try {
                             int btns = Integer.parseInt(parts[0]);
                             int hx = Integer.parseInt(parts[1]);
@@ -668,15 +753,11 @@ public final class Main {
                             int rRy = parts.length >= 19 ? Integer.parseInt(parts[16]) : 0;
                             int rLt = parts.length >= 19 ? Integer.parseInt(parts[17]) : 0;
                             int rRt = parts.length >= 19 ? Integer.parseInt(parts[18]) : 0;
-                            if (sDisplayId > 0) {
-                                ensureVirtualDisplayFocus();
-                            }
-                            int rc = nativeGamepadSetState(btns, lx, ly, rx, ry, lt, rt, hx, hy);
-                            if (rc == 0) {
+                            resp = injectGamepadState(btns, hx, hy, lx, ly, rx, ry, lt, rt);
+                            if (resp.startsWith("OK")) {
                                 Thread.sleep(ms);
-                                rc = nativeGamepadSetState(rBtns, rLx, rLy, rRx, rRy, rLt, rRt, rHx, rHy);
+                                resp = injectGamepadState(rBtns, rHx, rHy, rLx, rLy, rRx, rRy, rLt, rRt);
                             }
-                            resp = rc == 0 ? "OK\n" : ("ERR gp rc=" + rc + "\n");
                         } catch (Exception e) {
                             resp = "ERR " + e.getMessage() + "\n";
                         }
@@ -688,9 +769,7 @@ public final class Main {
                 } else if (cmd.startsWith("GP ")) {
                     String[] parts = cmd.substring(3).trim().split("\\s+");
                     String resp;
-                    if (!sGamepadReady) {
-                        resp = "ERR " + sGamepadError + "\n";
-                    } else if (parts.length >= 9) {
+                    if (parts.length >= 9) {
                         try {
                             int btns = Integer.parseInt(parts[0]);
                             int hx = Integer.parseInt(parts[1]);
@@ -701,12 +780,7 @@ public final class Main {
                             int ry = Integer.parseInt(parts[6]);
                             int lt = Integer.parseInt(parts[7]);
                             int rt = Integer.parseInt(parts[8]);
-                            boolean anyActive = (btns != 0 || hx != 0 || hy != 0 || lx != 0 || ly != 0 || rx != 0 || ry != 0 || lt != 0 || rt != 0);
-                            if (anyActive && sDisplayId > 0) {
-                                ensureVirtualDisplayFocus();
-                            }
-                            int rc = nativeGamepadSetState(btns, lx, ly, rx, ry, lt, rt, hx, hy);
-                            resp = rc == 0 ? "OK\n" : ("ERR gp rc=" + rc + "\n");
+                            resp = injectGamepadState(btns, hx, hy, lx, ly, rx, ry, lt, rt);
                         } catch (Exception e) {
                             resp = "ERR " + e.getMessage() + "\n";
                         }

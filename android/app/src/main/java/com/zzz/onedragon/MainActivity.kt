@@ -362,6 +362,11 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     BackHandler(openRegionPicker) { openRegionPicker = false }
     BackHandler(openControlPicker) { openControlPicker = false }
+    // 执行一条龙期间拦住返回键：脚本运行时的误触或外部注入的 BACK 会直接把应用退到桌面，
+    // 看起来像任务中断。要停止请用界面上的「停止」按钮。
+    BackHandler(enabled = TaskRuntime.isRunning && !openRegionPicker && !openControlPicker) {
+        Toast.makeText(context, "任务执行中，已拦截返回键；要停止请点「停止」", Toast.LENGTH_SHORT).show()
+    }
 
     if (openRegionPicker) {
         RegionPickerPage(

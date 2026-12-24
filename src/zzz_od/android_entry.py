@@ -924,6 +924,131 @@ def notorious_hunt_action(work_dir: str, action: str, payload_json: str) -> str:
     return get_app_settings(work_dir, 'notorious_hunt')
 
 
+def fetch_redemption_codes(work_dir: str) -> str:
+    """自动获取绝区零前瞻直播兑换码（米游社 gids=8），写入用户兑换码配置。
+
+    与仓库 tools/ci/update_redemption_code.py 用同一套接口，这里做成手机上可直接调用的入口。
+    """
+    import json as _json
+    import re as _re
+    import ssl
+    import time as _time
+    from datetime import datetime, timedelta, timezone
+    import urllib.request as _ur
+
+    result = {'ok': False, 'codes': [], 'message': ''}
+
+    def _get(url: str, headers: dict | None = None) -> dict:
+        req_headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+        }
+        if headers:
+            req_headers.update(headers)
+        req = _ur.Request(url, headers=req_headers, method='GET')
+        ctx_ssl = ssl.create_default_context()
+        opener = _ur.build_opener(_ur.HTTPSHandler(context=ctx_ssl))
+        with opener.open(req, timeout=12) as resp:
+            return _json.loads(resp.read().decode('utf-8'))
+
+    try:
+        # 1) 从米游社活动列表找最新的绝区零前瞻直播活动（gids=8）
+        data = _get('https://bbs-api.miyoushe.com/apihub/api/home/new?gids=8&parts=1%2C3%2C4&device=OnePlus%20IN2025&cpu=placeholder&version=3')
+        if data.get('retcode') != 0:
+            result['message'] = f"活动列表返回异常 retcode={data.get('retcode')}"
+            return _json.dumps(result, ensure_ascii=False)
+        act_id = None
+        for nav in data.get('data', {}).get('navigator', []):
+            name = nav.get('name', '')
+            if name and '前瞻' in name:
+                m = _re.search(r'act_id=(.*?)&', nav.get('app_path', ''))
+                if m:
+                    act_id = m.group(1)
+                    break
+        if not act_id:
+            result['message'] = '当前没有绝区零前瞻直播活动（无兑换码可领）'
+            return _json.dumps(result, ensure_ascii=False)
+
+        # 2) 取直播数据拿 code_ver
+        idx = _get('https://api-takumi.mihoyo.com/event/miyolive/index', headers={'x-rpc-act_id': act_id})
+        if idx.get('retcode') != 0:
+            result['message'] = f"直播接口返回异常 retcode={idx.get('retcode')}"
+            return _json.dumps(result, ensure_ascii=False)
+        live = idx.get('data', {}).get('live', {})
+        code_ver = live.get('code_ver')
+        if not code_ver:
+            result['message'] = '未找到 code_ver，暂无可领取兑换码'
+            return _json.dumps(result, ensure_ascii=False)
+
+        # 3) 取兑换码
+        code_url = f"https://api-takumi-static.mihoyo.com/event/miyolive/refreshCode?version={code_ver}&time={int(_time.time())}"
+        code_data = _get(code_url, headers={'x-rpc-act_id': act_id})
+        if code_data.get('retcode') != 0:
+            result['message'] = f"兑换码接口返回异常 retcode={code_data.get('retcode')}"
+            return _json.dumps(result, ensure_ascii=False)
+        codes = [it.get('code') for it in code_data.get('data', {}).get('code_list', []) if it.get('code')]
+
+        # 4) 写入用户配置（合并已有的，保留用户手工添加的）
+        from zzz_od.application.redemption_code.redemption_code_config import RedemptionCodeConfig
+        cfg = RedemptionCodeConfig()
+        beijing = timezone(timedelta(hours=8))
+        now = datetime.now(beijing)
+        end_dt = int((now + timedelta(days=7)).strftime('%Y%m%d'))
+        for c in codes:
+            if c not in cfg.user_codes_dict:
+                cfg.add_code(c, end_dt)
+        result['ok'] = True
+        result['codes'] = codes
+        result['message'] = f'获取到 {len(codes)} 个兑换码' if codes else '暂无新兑换码'
+    except Exception as e:
+        # 兜底：从仓库托管的兑换码列表拉（跟 CI 每天更新的是同一份），避免只靠直播接口
+        try:
+            import re as _re2
+            from datetime import datetime as _dt, timedelta as _td
+            urls = (
+                'https://raw.githubusercontent.com/6ewjso6-gif/ZenlessZoneZero-OneDragon-Android/main/config/redemption_codes.sample.yml',
+                'https://cdn.jsdelivr.net/gh/6ewjso6-gif/ZenlessZoneZero-OneDragon-Android@main/config/redemption_codes.sample.yml',
+            )
+            text = ''
+            for u in urls:
+                try:
+                    req2 = _ur.Request(u, headers={'User-Agent': 'Mozilla/5.0'})
+                    with _ur.urlopen(req2, timeout=12) as resp2:
+                        text = resp2.read().decode('utf-8')
+                    if text:
+                        break
+                except Exception:
+                    continue
+            codes = []
+            if text:
+                for line in text.splitlines():
+                    m2 = _re2.match(r'\s*([A-Za-z0-9]+)\s*:\s*(\d{8})\s*$', line)
+                    if not m2:
+                        continue
+                    code, end_dt_s = m2.group(1), m2.group(2)
+                    today = int(_dt.now().strftime('%Y%m%d'))
+                    if int(end_dt_s) < today:
+                        continue
+                    codes.append((code, int(end_dt_s)))
+            if codes:
+                from zzz_od.application.redemption_code.redemption_code_config import RedemptionCodeConfig as _RCC
+                cfg2 = _RCC()
+                added = 0
+                for c, end_dt in codes:
+                    if c not in cfg2.user_codes_dict:
+                        cfg2.add_code(c, end_dt)
+                        added += 1
+                result['ok'] = True
+                result['codes'] = [c for c, _ in codes]
+                result['message'] = f'直播接口不可用，已从仓库列表获取 {len(codes)} 个（新增 {added} 个）'
+            else:
+                result['message'] = f'获取兑换码失败: {e}'
+        except Exception as e2:
+            result['message'] = f'获取兑换码失败: {e} / 兜底也失败: {e2}'
+    return _json.dumps(result, ensure_ascii=False)
+
+
 def redemption_code_action(work_dir: str, action: str, code: str) -> str:
     ctx = init_context(work_dir)
     cfg = _resolve_app_config(ctx, 'redemption_code')
@@ -1012,17 +1137,17 @@ def _ensure_entered_game(ctx) -> bool:
 
         if matched is not None:
             log.info('侦测到启动/登入画面 [%s]，进入游戏', matched[0])
-            if getattr(ctx, 'is_android_gamepad_mode', False):
-                ctx.controller.btn_tap('south')
+            # 登录界面必须用带 displayId 的触摸注入（_send_vd_tap），不能用 uinput 手柄：
+            # 手柄是系统全局设备，虚拟屏不抢焦点时按键会落到实体屏的焦点窗口，
+            # 而 KEYCODE_BUTTON_B 会被系统转成 KEYCODE_BACK，把我们自己的 App 退回桌面。
+            mrl = matched[1]
+            if len(mrl) > 0:
+                pt = mrl.max.center
+                _send_vd_tap(pt.x, pt.y)
+                ctx.controller.click(pt)
             else:
-                mrl = matched[1]
-                if len(mrl) > 0:
-                    pt = mrl.max.center
-                    _send_vd_tap(pt.x, pt.y)
-                    ctx.controller.click(pt)
-                else:
-                    _send_vd_tap(960, 825)
-                    ctx.controller.click(Point(960, 825))
+                _send_vd_tap(960, 825)
+                ctx.controller.click(Point(960, 825))
             time.sleep(3.0)
             continue
 

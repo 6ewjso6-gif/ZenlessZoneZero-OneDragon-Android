@@ -173,6 +173,26 @@ fun AppSettingsDialog(
                                 HorizontalDivider()
                                 RedemptionCodeSection(
                                     codes = codes,
+                                    onFetch = {
+                                        scope.launch(Dispatchers.IO) {
+                                            try {
+                                                val raw = Python.getInstance().getModule("zzz_od.android_entry")
+                                                    .callAttr("fetch_redemption_codes", workDir).toString()
+                                                val res = JSONObject(raw)
+                                                withContext(Dispatchers.Main) {
+                                                    onLog("[兑换码] " + res.optString("message", "获取完成"))
+                                                }
+                                                if (res.optBoolean("ok", false)) {
+                                                    val raw2 = Python.getInstance().getModule("zzz_od.android_entry")
+                                                        .callAttr("get_app_settings", workDir, appId).toString()
+                                                    val updated = JSONObject(raw2)
+                                                    withContext(Dispatchers.Main) { dataJson = updated }
+                                                }
+                                            } catch (t: Throwable) {
+                                                onLog("[兑换码获取错误] ${t.message}")
+                                            }
+                                        }
+                                    },
                                     onAction = { action, code ->
                                         scope.launch(Dispatchers.IO) {
                                             try {
@@ -454,9 +474,17 @@ private fun NotoriousHuntEditorSection(
 @Composable
 private fun RedemptionCodeSection(
     codes: JSONArray,
+    onFetch: () -> Unit,
     onAction: (String, String) -> Unit
 ) {
-    Text("兑换码列表 (${codes.length()})", style = MaterialTheme.typography.titleSmall)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("兑换码列表 (${codes.length()})", style = MaterialTheme.typography.titleSmall)
+        TextButton(onClick = onFetch) { Text("自动获取") }
+    }
     var newCode by remember { mutableStateOf("") }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
