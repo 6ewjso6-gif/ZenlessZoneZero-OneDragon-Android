@@ -17,6 +17,28 @@ class _AndroidGamepadTurnConfig:
         self.resource_profile: str = 'ios_gamepad'
 
 
+class _AndroidGamepadSessionPreparation:
+    """手柄战斗助手的会话准备。
+
+    battle_assistant.py 的 GamepadBattleAssistantEntry 会调
+    ``ctx.macos_session_preparation.prepare()``。原版 PC 上这一步负责切换键鼠前台模式、激活窗口；
+    安卓端控制器只有手柄，没有键鼠前台模式，因此这里做安卓上确实需要的事：把手柄控制器切到 xbox 布局。
+    """
+
+    def __init__(self, ctx: 'ZContext') -> None:
+        self._ctx: ZContext = ctx
+
+    def prepare(self):
+        from one_dragon.base.operation.operation_base import OperationResult
+        try:
+            controller = self._ctx.controller
+            if controller is not None and hasattr(controller, 'enable_xbox'):
+                controller.enable_xbox()
+            return OperationResult(True, '已启用安卓手柄布局')
+        except Exception as error:
+            return OperationResult(False, f'准备手柄战斗助手失败: {error}')
+
+
 class ZContext(OneDragonContext):
 
     def __init__(self,):
@@ -27,6 +49,7 @@ class ZContext(OneDragonContext):
         import sys
         self.macos_config = _AndroidGamepadTurnConfig()
         self.macos_resume_store_refreshed: bool = False
+        self.macos_session_preparation = _AndroidGamepadSessionPreparation(self)
         if (
             (sys.platform == 'android' or hasattr(sys, 'getandroidapilevel') or os.environ.get('ZZZ_ANDROID_SOCKET') == '1')
             and os.environ.get('ZZZ_CONTROL_MODE', 'gamepad').strip().lower() != 'socket'

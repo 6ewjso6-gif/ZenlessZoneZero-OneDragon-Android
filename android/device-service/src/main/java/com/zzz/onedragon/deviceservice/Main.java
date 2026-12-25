@@ -8,6 +8,8 @@ import android.os.Process;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
+import android.media.AudioManager;
+import android.media.AudioPlaybackConfiguration;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.Build;
@@ -113,6 +115,8 @@ public final class Main {
     private static int sHeight = 1080;
     private static int sDpi = 320;
     private static int sPort = 27016;
+    /** 协议版本：2 = 支持 PACKAGEUID / MUTEAUDIO / UNMUTEAUDIO。旧进程没有该字段，App 据此判断需要重启。 */
+    private static final int sProtocol = 2;
 
     private static final Object sFrameLock = new Object();
     private static Image sLatestImage = null;
@@ -435,6 +439,134 @@ public final class Main {
         }
     }
 
+    // ---- 第二层静音：直接压低游戏播放器的音量 ----
+    // 有些 ROM（如这台 MIUI）不把 AppOps 的 PLAY_AUDIO=ignore 当回事，
+    // 所以照 March7thAssistant 的 PlayerVolumeFallback 再来一层：对指定 UID 的播放器 setVolume(0)。
+    // shell 身份不受隐藏 API 限制，反射能拿到 AudioPlaybackConfiguration.getClientUid / getIPlayer。
+    private static Object sAudioManager = null;
+    private static Method sGetClientUid = null;
+    private static Method sGetIPlayer = null;
+    private static Method sSetPlayerVolume = null;
+    private static HandlerThread sAudioThread = null;
+    private static final java.util.Set<Integer> sMutedUids = new java.util.HashSet<>();
+    private static AudioManager.AudioPlaybackCallback sAudioCallback = null;
+
+    private static void ensureAudioControl() throws Exception {
+        if (sAudioManager != null) return;
+        Class<?> amClass = Class.forName("android.media.AudioManager");
+        java.lang.reflect.Constructor<?> ctor = amClass.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        sAudioManager = ctor.newInstance();
+        Class<?> cfgClass = Class.forName("android.media.AudioPlaybackConfiguration");
+        sGetClientUid = cfgClass.getMethod("getClientUid");
+        sGetIPlayer = cfgClass.getDeclaredMethod("getIPlayer");
+        sGetIPlayer.setAccessible(true);
+        sSetPlayerVolume = Class.forName("android.media.IPlayer").getMethod("setVolume", float.class);
+    }
+
+    /** 把指定 UID 当前活跃的播放器音量设成 volume，返回改了几个；-1 表示失败。 */
+    private static int applyVolumeToUid(int uid, float volume) {
+        try {
+            ensureAudioControl();
+            Object list = sAudioManager.getClass().getMethod("getActivePlaybackConfigurations").invoke(sAudioManager);
+            if (!(list instanceof java.util.List)) return 0;
+            int n = 0;
+            for (Object cfg : (java.util.List<?>) list) {
+                try {
+                    Object u = sGetClientUid.invoke(cfg);
+                    if (!(u instanceof Integer) || ((Integer) u) != uid) continue;
+                    Object player = sGetIPlayer.invoke(cfg);
+                    if (player == null) continue;
+                    sSetPlayerVolume.invoke(player, volume);
+                    n++;
+                } catch (Throwable ignored) {
+                }
+            }
+            return n;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private static void startAudioWatch(int uid) throws Exception {
+        ensureAudioControl();
+        synchronized (sMutedUids) {
+            sMutedUids.add(uid);
+        }
+        if (sAudioThread != null) return;
+        HandlerThread ht = new HandlerThread("ZZZAudioWatch");
+        ht.start();
+        sAudioThread = ht;
+        sAudioCallback = new AudioManager.AudioPlaybackCallback() {
+            @Override
+            public void onPlaybackConfigChanged(java.util.List<AudioPlaybackConfiguration> configurations) {
+                java.util.List<Integer> snapshot;
+                synchronized (sMutedUids) {
+                    snapshot = new java.util.ArrayList<>(sMutedUids);
+                }
+                for (int u : snapshot) {
+                    applyVolumeToUid(u, 0f);
+                }
+            }
+        };
+        AudioManager am = (AudioManager) sAudioManager;
+        am.registerAudioPlaybackCallback(sAudioCallback, new Handler(sAudioThread.getLooper()));
+    }
+
+    private static String muteAudioForUid(int uid, boolean on) {
+        try {
+            if (!on) {
+                synchronized (sMutedUids) {
+                    sMutedUids.remove(uid);
+                }
+                int n = applyVolumeToUid(uid, 1.0f);
+                return n >= 0 ? "OK restored=" + n + "\n" : "ERR cannot_restore\n";
+            }
+            startAudioWatch(uid);
+            int n = applyVolumeToUid(uid, 0f);
+            if (n < 0) return "ERR cannot_control_audio\n";
+            return "OK muted=" + n + "\n";
+        } catch (Throwable t) {
+            return "ERR " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\n";
+        }
+    }
+
+    /** shell 身份查包 UID，不依赖 AppOps 权限。 */
+    private static String resolvePackageUid(String pkg) {
+        try {
+            java.lang.Process p = new ProcessBuilder("/system/bin/sh", "-c",
+                    "cmd package list packages -U " + pkg + " 2>/dev/null").redirectErrorStream(true).start();
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            String line;
+            int uid = -1;
+            while ((line = r.readLine()) != null) {
+                int i = line.indexOf("uid:");
+                if (i >= 0) {
+                    try {
+                        uid = Integer.parseInt(line.substring(i + 4).trim());
+                        break;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            p.waitFor();
+            return uid > 0 ? ("OK uid=" + uid + "\n") : "ERR uid_not_found\n";
+        } catch (Throwable t) {
+            return "ERR " + t.getClass().getSimpleName() + ": " + t.getMessage() + "\n";
+        }
+    }
+
+    private static void restoreAllMutedAudio() {
+        java.util.List<Integer> snapshot;
+        synchronized (sMutedUids) {
+            snapshot = new java.util.ArrayList<>(sMutedUids);
+            sMutedUids.clear();
+        }
+        for (int u : snapshot) {
+            applyVolumeToUid(u, 1.0f);
+        }
+    }
+
     private static String sLibDir = "";
     private static volatile boolean sGamepadReady = false;
     private static volatile String sGamepadError = "not initialized";
@@ -644,7 +776,8 @@ public final class Main {
                     synchronized (sFrameLock) {
                         hasFrame = sLatestImage != null;
                     }
-                    String resp = "OK displayId=" + sDisplayId + " width=" + sWidth + " height=" + sHeight + " hasFrame=" + (hasFrame ? 1 : 0) + "\n";
+                    String resp = "OK displayId=" + sDisplayId + " width=" + sWidth + " height=" + sHeight
+                            + " hasFrame=" + (hasFrame ? 1 : 0) + " protocol=" + sProtocol + "\n";
                     out.write(resp.getBytes(StandardCharsets.UTF_8));
                     out.flush();
                 } else if (cmd.equals("FRAME")) {
@@ -789,6 +922,28 @@ public final class Main {
                     }
                     out.write(resp.getBytes(StandardCharsets.UTF_8));
                     out.flush();
+                } else if (cmd.startsWith("PACKAGEUID ")) {
+                    String pkg = cmd.substring(11).trim();
+                    out.write(resolvePackageUid(pkg).getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                } else if (cmd.startsWith("MUTEAUDIO ")) {
+                    int uid = -1;
+                    try {
+                        uid = Integer.parseInt(cmd.substring(10).trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                    String resp = uid < 0 ? "ERR invalid_uid\n" : muteAudioForUid(uid, true);
+                    out.write(resp.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
+                } else if (cmd.startsWith("UNMUTEAUDIO ")) {
+                    int uid = -1;
+                    try {
+                        uid = Integer.parseInt(cmd.substring(12).trim());
+                    } catch (NumberFormatException ignored) {
+                    }
+                    String resp = uid < 0 ? "ERR invalid_uid\n" : muteAudioForUid(uid, false);
+                    out.write(resp.getBytes(StandardCharsets.UTF_8));
+                    out.flush();
                 } else if (cmd.equals("QUIT")) {
                     if (sGamepadReady) {
                         try {
@@ -812,6 +967,7 @@ public final class Main {
     }
 
     private static void cleanup() {
+        restoreAllMutedAudio();
         synchronized (sFrameLock) {
             if (sLatestImage != null) {
                 sLatestImage.close();

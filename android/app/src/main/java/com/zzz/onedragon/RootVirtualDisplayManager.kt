@@ -39,9 +39,14 @@ object RootVirtualDisplayManager {
 
     /** 启动设备端服务：Shizuku 优先，其次 Root。 */
     fun startService(context: Context): String {
-        if (pingFrameService() != null) {
+        val ping = pingFrameService()
+        if (ping != null && serviceProtocol() >= 2) {
             activeMode = if (ShizukuAccess.isReady()) "shizuku" else if (checkRoot()) "root" else activeMode
             return "已运行：虚拟屏就绪"
+        }
+        if (ping != null) {
+            // 正在跑的是旧版服务：没有静音命令，先停掉再拉起新版
+            killOldService()
         }
         if (isShizukuReady()) {
             val res = startViaShizuku(context)
@@ -190,6 +195,22 @@ object RootVirtualDisplayManager {
     fun pingFrameService(): String? {
         val resp = sendLine(FRAME_PORT, "PING") ?: return null
         return if (resp.startsWith("OK")) resp else null
+    }
+
+    /** 常驻设备服务的协议版本；旧进程不懂静音命令，必须重启换成新的。 */
+    private fun serviceProtocol(): Int {
+        val resp = pingFrameService() ?: return -1
+        val m = Regex("protocol=(\\d+)").find(resp) ?: return 0
+        return m.groupValues[1].toIntOrNull() ?: 0
+    }
+
+    /** 杀掉旧的常驻设备服务（版本落后时调用）。 */
+    private fun killOldService() {
+        val cmd = "pkill -f com.zzz.onedragon.deviceservice.Main 2>/dev/null; sleep 0.3"
+        runCatching {
+            if (ShizukuAccess.isReady()) ShizukuAccess.execShell(cmd)
+            else if (checkRoot()) ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start().waitFor()
+        }
     }
 
     fun pingGamepad(): String? {
@@ -360,6 +381,28 @@ object RootVirtualDisplayManager {
                 }
             }
         }
+    }
+
+    /** 第二层静音：让设备端把指定 UID 的播放器音量压到 0（AppOps 不生效时的兜底）。 */
+    fun muteGameAudio(uid: Int): String {
+        return sendLine(FRAME_PORT, "MUTEAUDIO $uid")?.trim() ?: "ERR device_service_unavailable"
+    }
+
+    /** 恢复指定 UID 的播放器音量。 */
+    fun unmuteGameAudio(uid: Int): String {
+        return sendLine(FRAME_PORT, "UNMUTEAUDIO $uid")?.trim() ?: "ERR device_service_unavailable"
+    }
+
+    /** 用 package 名查 UID：优先问常驻设备服务（shell 身份），不行再走 Shizuku。 */
+    fun packageUid(packageName: String): Int {
+        if (packageName.isBlank()) return -1
+        val resp = sendLine(FRAME_PORT, "PACKAGEUID $packageName")?.trim() ?: ""
+        val m = Regex("OK uid=(\\d+)").find(resp)
+        if (m != null) return m.groupValues[1].toIntOrNull() ?: -1
+        if (!ShizukuAccess.isReady()) return -1
+        val out = ShizukuAccess.execShell("cmd package list packages -U $packageName 2>&1")
+        val m2 = Regex("package:$packageName\\s+uid:(\\d+)").find(out) ?: return -1
+        return m2.groupValues[1].toIntOrNull() ?: -1
     }
 
     private fun sendLine(port: Int, line: String): String? {
