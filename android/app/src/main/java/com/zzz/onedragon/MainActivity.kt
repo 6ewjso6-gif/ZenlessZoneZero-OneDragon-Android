@@ -330,16 +330,13 @@ private fun OneDragonApp(activity: ComponentActivity) {
 
     fun ensureVirtualDisplayThen(after: () -> Unit) {
         scope.launch(Dispatchers.IO) {
-            val ping = runCatching { RootVirtualDisplayManager.pingFrameService() }.getOrNull()
-            if (ping != null) {
-                withContext(Dispatchers.Main) { vdReady = true; after() }
-                return@launch
-            }
+            // 统一走 startService：它会检查设备服务协议版本，旧进程会先被换掉，
+            // 避免复用没有静音命令的旧服务导致 MUTEAUDIO 落空。
             val res = runCatching { RootVirtualDisplayManager.startService(context) }
                 .getOrElse { "ERR ${it.javaClass.simpleName}: ${it.message}" }
             withContext(Dispatchers.Main) {
-                appendLog("[虚拟屏] $res")
-                if (res.startsWith("OK")) {
+                if (res != "已运行：虚拟屏就绪") appendLog("[虚拟屏] $res")
+                if (res.startsWith("OK") || res.startsWith("已运行")) {
                     vdReady = true
                     vdError = null
                     after()
